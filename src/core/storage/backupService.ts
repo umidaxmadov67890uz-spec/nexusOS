@@ -7,7 +7,12 @@ import {
   type SerializedBlobRecord,
 } from '@/core/types/backup.types';
 import type { VfsBlobRecord, VfsNode } from '@/core/types/vfs.types';
-import type { CalendarEventRecord, NotificationRecord, SettingsSnapshot } from '@/core/types/system.types';
+import type {
+  CalendarEventRecord,
+  NotificationRecord,
+  SettingsSnapshot,
+  TaskRecord,
+} from '@/core/types/system.types';
 import { NexusError, normalizeNexusError } from '@/core/errors/nexusError';
 import { ensureDbOpen, nexusDb, type NexusDatabase } from './db';
 import { seedDatabase } from './seed';
@@ -47,6 +52,7 @@ interface InternalRollbackSnapshot {
   calendarEvents: CalendarEventRecord[];
   mediaPlaylists: MediaPlaylistRecord[];
   notifications: NotificationRecord[];
+  tasks: TaskRecord[];
   rawLocalStorageSettings: string | null;
   settingsSnapshot: SettingsSnapshot;
 }
@@ -293,18 +299,20 @@ export function createBackupService(deps: BackupServiceDeps = {}) {
 
   async function captureRollbackSnapshot(): Promise<InternalRollbackSnapshot> {
     await ensureDbOpen(db);
-    const [vfsNodes, vfsBlobs, calendarEvents, mediaPlaylists, notifications] = await db.transaction(
-      'r',
-      [db.vfsNodes, db.vfsBlobs, db.calendarEvents, db.mediaPlaylists, db.notifications],
-      async () =>
-        Promise.all([
-          db.vfsNodes.toArray(),
-          db.vfsBlobs.toArray(),
-          db.calendarEvents.toArray(),
-          db.mediaPlaylists.toArray(),
-          db.notifications.toArray(),
-        ])
-    );
+    const [vfsNodes, vfsBlobs, calendarEvents, mediaPlaylists, notifications, tasks] =
+      await db.transaction(
+        'r',
+        [db.vfsNodes, db.vfsBlobs, db.calendarEvents, db.mediaPlaylists, db.notifications, db.tasks],
+        async () =>
+          Promise.all([
+            db.vfsNodes.toArray(),
+            db.vfsBlobs.toArray(),
+            db.calendarEvents.toArray(),
+            db.mediaPlaylists.toArray(),
+            db.notifications.toArray(),
+            db.tasks.toArray(),
+          ])
+      );
 
     const rawLocalStorageSettings =
       typeof localStorage !== 'undefined' ? localStorage.getItem(storageKey) : null;
@@ -315,6 +323,7 @@ export function createBackupService(deps: BackupServiceDeps = {}) {
       calendarEvents,
       mediaPlaylists,
       notifications,
+      tasks,
       rawLocalStorageSettings,
       settingsSnapshot: getSettings(),
     };
@@ -324,7 +333,7 @@ export function createBackupService(deps: BackupServiceDeps = {}) {
     try {
       await db.transaction(
         'rw',
-        [db.vfsNodes, db.vfsBlobs, db.calendarEvents, db.mediaPlaylists, db.notifications],
+        [db.vfsNodes, db.vfsBlobs, db.calendarEvents, db.mediaPlaylists, db.notifications, db.tasks],
         async () => {
           await Promise.all([
             db.vfsNodes.clear(),
@@ -332,6 +341,7 @@ export function createBackupService(deps: BackupServiceDeps = {}) {
             db.calendarEvents.clear(),
             db.mediaPlaylists.clear(),
             db.notifications.clear(),
+            db.tasks.clear(),
           ]);
 
           if (snapshot.vfsNodes.length) await db.vfsNodes.bulkPut(snapshot.vfsNodes);
@@ -339,6 +349,7 @@ export function createBackupService(deps: BackupServiceDeps = {}) {
           if (snapshot.calendarEvents.length) await db.calendarEvents.bulkPut(snapshot.calendarEvents);
           if (snapshot.mediaPlaylists.length) await db.mediaPlaylists.bulkPut(snapshot.mediaPlaylists);
           if (snapshot.notifications.length) await db.notifications.bulkPut(snapshot.notifications);
+          if (snapshot.tasks.length) await db.tasks.bulkPut(snapshot.tasks);
         }
       );
 
@@ -365,10 +376,10 @@ export function createBackupService(deps: BackupServiceDeps = {}) {
     async exportBackup(): Promise<NexusBackupPayloadV1> {
       try {
         await ensureDbOpen(db);
-        const [vfsNodes, rawBlobs, calendarEvents, mediaPlaylists, notifications] =
+        const [vfsNodes, rawBlobs, calendarEvents, mediaPlaylists, notifications, tasks] =
           await db.transaction(
             'r',
-            [db.vfsNodes, db.vfsBlobs, db.calendarEvents, db.mediaPlaylists, db.notifications],
+            [db.vfsNodes, db.vfsBlobs, db.calendarEvents, db.mediaPlaylists, db.notifications, db.tasks],
             async () =>
               Promise.all([
                 db.vfsNodes.toArray(),
@@ -376,6 +387,7 @@ export function createBackupService(deps: BackupServiceDeps = {}) {
                 db.calendarEvents.toArray(),
                 db.mediaPlaylists.toArray(),
                 db.notifications.toArray(),
+                db.tasks.toArray(),
               ])
           );
 
@@ -411,6 +423,7 @@ export function createBackupService(deps: BackupServiceDeps = {}) {
             calendarEvents,
             mediaPlaylists,
             notifications,
+            tasks,
           },
           settings: getSettings(),
         };
@@ -484,7 +497,7 @@ export function createBackupService(deps: BackupServiceDeps = {}) {
       try {
         await db.transaction(
           'rw',
-          [db.vfsNodes, db.vfsBlobs, db.calendarEvents, db.mediaPlaylists, db.notifications],
+          [db.vfsNodes, db.vfsBlobs, db.calendarEvents, db.mediaPlaylists, db.notifications, db.tasks],
           async () => {
             await Promise.all([
               db.vfsNodes.clear(),
@@ -492,6 +505,7 @@ export function createBackupService(deps: BackupServiceDeps = {}) {
               db.calendarEvents.clear(),
               db.mediaPlaylists.clear(),
               db.notifications.clear(),
+              db.tasks.clear(),
             ]);
 
             if (payload.db.vfsNodes.length) await db.vfsNodes.bulkPut(payload.db.vfsNodes);
@@ -499,6 +513,9 @@ export function createBackupService(deps: BackupServiceDeps = {}) {
             if (payload.db.calendarEvents.length) await db.calendarEvents.bulkPut(payload.db.calendarEvents);
             if (payload.db.mediaPlaylists.length) await db.mediaPlaylists.bulkPut(payload.db.mediaPlaylists);
             if (payload.db.notifications.length) await db.notifications.bulkPut(payload.db.notifications);
+            if (Array.isArray(payload.db.tasks) && payload.db.tasks.length) {
+              await db.tasks.bulkPut(payload.db.tasks);
+            }
           }
         );
       } catch (dbErr) {
@@ -540,7 +557,7 @@ export function createBackupService(deps: BackupServiceDeps = {}) {
         await ensureDbOpen(db);
         await db.transaction(
           'rw',
-          [db.vfsNodes, db.vfsBlobs, db.calendarEvents, db.mediaPlaylists, db.notifications],
+          [db.vfsNodes, db.vfsBlobs, db.calendarEvents, db.mediaPlaylists, db.notifications, db.tasks],
           async () => {
             await Promise.all([
               db.vfsNodes.clear(),
@@ -548,6 +565,7 @@ export function createBackupService(deps: BackupServiceDeps = {}) {
               db.calendarEvents.clear(),
               db.mediaPlaylists.clear(),
               db.notifications.clear(),
+              db.tasks.clear(),
             ]);
           }
         );

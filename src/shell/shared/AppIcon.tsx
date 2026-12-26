@@ -1,10 +1,13 @@
 import {
   Activity,
+  Bell,
   Calculator,
   Calendar,
+  CheckSquare,
   FileText,
   FolderOpen,
   Info,
+  LayoutGrid,
   PlayCircle,
   Settings,
   Trash2,
@@ -42,6 +45,12 @@ export function AppIcon({ appId, size = 'md' }: AppIconProps) {
         return PlayCircle;
       case 'Activity':
         return Activity;
+      case 'CheckSquare':
+        return CheckSquare;
+      case 'Bell':
+        return Bell;
+      case 'LayoutGrid':
+        return LayoutGrid;
       case 'Settings':
         return Settings;
       case 'Trash2':

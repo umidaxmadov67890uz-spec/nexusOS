@@ -7,7 +7,9 @@ export type AppId =
   | 'settings'
   | 'media-player'
   | 'recycle-bin'
-  | 'system-info';
+  | 'system-info'
+  | 'app-launcher'
+  | 'notification-center';
 
 export type AppCategory = 'system' | 'productivity' | 'utilities' | 'media';
 

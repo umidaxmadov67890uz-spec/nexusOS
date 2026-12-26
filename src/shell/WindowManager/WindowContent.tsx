@@ -1,7 +1,6 @@
-import { Suspense, lazy, useState } from 'react';
+import { Suspense, lazy } from 'react';
 import type { WindowState } from '@/core/types/window.types';
 import { getAppManifest } from '@/core/registry/appRegistry';
-import { AppIcon } from '@/shell/shared/AppIcon';
 
 const FileManagerApp = lazy(() =>
   import('@/apps/FileManager/FileManagerApp').then((m) => ({ default: m.FileManagerApp }))
@@ -14,6 +13,29 @@ const SettingsApp = lazy(() =>
 );
 const SystemInfoApp = lazy(() =>
   import('@/apps/SystemInfo/SystemInfoApp').then((m) => ({ default: m.SystemInfoApp }))
+);
+const NotesApp = lazy(() =>
+  import('@/apps/Notes/NotesApp').then((m) => ({ default: m.NotesApp }))
+);
+const CalculatorApp = lazy(() =>
+  import('@/apps/Calculator/CalculatorApp').then((m) => ({ default: m.CalculatorApp }))
+);
+const CalendarApp = lazy(() =>
+  import('@/apps/Calendar/CalendarApp').then((m) => ({ default: m.CalendarApp }))
+);
+const TaskManagerApp = lazy(() =>
+  import('@/apps/TaskManager/TaskManagerApp').then((m) => ({ default: m.TaskManagerApp }))
+);
+const AppLauncherApp = lazy(() =>
+  import('@/apps/AppLauncher/AppLauncherApp').then((m) => ({ default: m.AppLauncherApp }))
+);
+const NotificationCenterApp = lazy(() =>
+  import('@/apps/NotificationCenter/NotificationCenterApp').then((m) => ({
+    default: m.NotificationCenterApp,
+  }))
+);
+const MediaPlayerApp = lazy(() =>
+  import('@/apps/MediaPlayer/MediaPlayerApp').then((m) => ({ default: m.MediaPlayerApp }))
 );
 
 interface WindowContentProps {
@@ -32,120 +54,44 @@ function AppLoadingFallback({ title }: { title: string }) {
 }
 
 /**
- * Routes each window to its lazy-loaded Core System Application (Phase 4)
- * or Phase 3 placeholder workspace for upcoming apps (Phase 5).
+ * Routes each window to its lazy-loaded Nexus OS application.
  */
 export function WindowContent({ win }: WindowContentProps) {
   const manifest = getAppManifest(win.appId);
-  const [scratchText, setScratchText] = useState('');
 
   // Controlled trigger solely for testing WindowErrorBoundary isolation
   if (win.launchParams?.query === '__trigger_test_error__') {
     throw new Error('Simulated runtime crash inside window for ErrorBoundary verification.');
   }
 
-  if (win.appId === 'file-manager') {
-    return (
-      <Suspense fallback={<AppLoadingFallback title={manifest.title} />}>
-        <FileManagerApp win={win} />
-      </Suspense>
-    );
-  }
+  const content = (() => {
+    switch (win.appId) {
+      case 'file-manager':
+        return <FileManagerApp win={win} />;
+      case 'recycle-bin':
+        return <RecycleBinApp />;
+      case 'settings':
+        return <SettingsApp win={win} />;
+      case 'system-info':
+        return <SystemInfoApp />;
+      case 'notes':
+        return <NotesApp win={win} />;
+      case 'calculator':
+        return <CalculatorApp />;
+      case 'calendar':
+        return <CalendarApp />;
+      case 'task-manager':
+        return <TaskManagerApp />;
+      case 'app-launcher':
+        return <AppLauncherApp win={win} />;
+      case 'notification-center':
+        return <NotificationCenterApp />;
+      case 'media-player':
+        return <MediaPlayerApp win={win} />;
+      default:
+        return null;
+    }
+  })();
 
-  if (win.appId === 'recycle-bin') {
-    return (
-      <Suspense fallback={<AppLoadingFallback title={manifest.title} />}>
-        <RecycleBinApp />
-      </Suspense>
-    );
-  }
-
-  if (win.appId === 'settings') {
-    return (
-      <Suspense fallback={<AppLoadingFallback title={manifest.title} />}>
-        <SettingsApp win={win} />
-      </Suspense>
-    );
-  }
-
-  if (win.appId === 'system-info') {
-    return (
-      <Suspense fallback={<AppLoadingFallback title={manifest.title} />}>
-        <SystemInfoApp />
-      </Suspense>
-    );
-  }
-
-  return (
-    <div
-      className="flex h-full w-full flex-col justify-between overflow-auto p-5"
-      style={{ backgroundColor: 'var(--nx-bg-elevated)', color: 'var(--nx-text-primary)' }}
-    >
-      <div className="space-y-4">
-        <div className="flex items-center gap-3">
-          <AppIcon appId={win.appId} size="lg" />
-          <div>
-            <h2 className="text-base font-semibold tracking-tight">{manifest.title}</h2>
-            <p className="text-xs" style={{ color: 'var(--nx-text-secondary)' }}>
-              {manifest.description}
-            </p>
-          </div>
-        </div>
-
-        <div
-          className="rounded-xl border p-4 text-xs space-y-2"
-          style={{
-            backgroundColor: 'var(--nx-bg-subtle)',
-            borderColor: 'var(--nx-border-subtle)',
-            color: 'var(--nx-text-secondary)',
-          }}
-        >
-          <p className="font-medium" style={{ color: 'var(--nx-text-primary)' }}>
-            Ilova oynasi faol
-          </p>
-          <p>
-            To‘liq {manifest.title} interfeysi keyingi bosqichda ushbu oyna ichiga joylashtiriladi.
-          </p>
-          {win.launchParams?.nodeId && (
-            <p className="font-mono text-[11px]" style={{ color: 'var(--nx-accent)' }}>
-              Tanlangan fayl ID: {win.launchParams.nodeId}
-            </p>
-          )}
-        </div>
-
-        <div className="space-y-1.5">
-          <label
-            htmlFor={`scratch-${win.id}`}
-            className="block text-xs font-medium"
-            style={{ color: 'var(--nx-text-secondary)' }}
-          >
-            Oyna holati (Minimize/Restore tekshiruvi uchun vaqtinchalik maydon)
-          </label>
-          <input
-            id={`scratch-${win.id}`}
-            type="text"
-            value={scratchText}
-            onChange={(e) => setScratchText(e.target.value)}
-            placeholder="Matn yozing va oynani minimallashtirib tekshiring..."
-            className="w-full rounded-lg border px-3 py-2 text-xs"
-            style={{
-              backgroundColor: 'var(--nx-bg-window)',
-              borderColor: 'var(--nx-border-subtle)',
-              color: 'var(--nx-text-primary)',
-            }}
-          />
-        </div>
-      </div>
-
-      <div
-        className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-[11px]"
-        style={{ borderColor: 'var(--nx-border-subtle)', color: 'var(--nx-text-muted)' }}
-      >
-        <span>Rejim: {manifest.singleton ? 'Singleton' : 'Multi-instance'}</span>
-        <span>
-          Minimal o‘lcham: {manifest.minSize.width}×{manifest.minSize.height}
-        </span>
-      </div>
-    </div>
-  );
+  return <Suspense fallback={<AppLoadingFallback title={manifest.title} />}>{content}</Suspense>;
 }

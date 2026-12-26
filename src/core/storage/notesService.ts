@@ -44,7 +44,9 @@ export function createNotesService(
   return {
     async listNotes(options?: { includeTrashed?: boolean }): Promise<VfsNode[]> {
       try {
-        await ensureDbOpen(db);
+        if (!db.isOpen()) {
+          await ensureDbOpen(db);
+        }
         const includeTrashed = options?.includeTrashed ?? false;
         const nodes = await db.vfsNodes
           .filter((n) => isMarkdownNode(n) && (includeTrashed || !n.isTrashed))

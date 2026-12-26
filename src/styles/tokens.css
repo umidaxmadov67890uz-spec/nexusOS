@@ -48,6 +48,11 @@
 
   /* Accessible Focus Ring */
   --nx-focus-ring: 0 0 0 2px #ffffff, 0 0 0 4px #2563eb;
+
+  /* Custom Scrollbar (Light) */
+  --nx-scrollbar-track: transparent;
+  --nx-scrollbar-thumb: rgba(15, 23, 42, 0.22);
+  --nx-scrollbar-thumb-hover: rgba(15, 23, 42, 0.38);
 }
 
 :root[data-theme='dark'] {
@@ -83,6 +88,11 @@
   --nx-shadow-popover: 0 12px 36px -8px rgba(0, 0, 0, 0.6), 0 0 0 1px var(--nx-border-subtle);
 
   --nx-focus-ring: 0 0 0 2px #181a20, 0 0 0 4px #60a5fa;
+
+  /* Custom Scrollbar (Dark) */
+  --nx-scrollbar-track: transparent;
+  --nx-scrollbar-thumb: rgba(255, 255, 255, 0.22);
+  --nx-scrollbar-thumb-hover: rgba(255, 255, 255, 0.38);
 }
 
 /* Accent Color Overrides (Light) */

@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { liveQuery } from 'dexie';
 import { format } from 'date-fns';
-import { Bell, Layers, Moon, Sun } from 'lucide-react';
+import { Bell, Layers, LayoutGrid, Maximize2, Minimize2, Moon, Sun } from 'lucide-react';
 import { getAppManifest } from '@/core/registry/appRegistry';
+import { nexusDb } from '@/core/storage/db';
 import { useViewportMode } from '@/core/kernel/responsiveHook';
+import { useFullscreen } from '@/core/kernel/useFullscreen';
 import { useWindowStore } from '@/stores/useWindowStore';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useDesktopStore } from '@/stores/useDesktopStore';
@@ -20,10 +23,12 @@ interface MenuDropdownItem {
 export function MenuBar() {
   const [now, setNow] = useState(() => new Date());
   const [notifPopoverOpen, setNotifPopoverOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
   const barRef = useRef<HTMLElement>(null);
 
   const viewportMode = useViewportMode();
   const isMobile = viewportMode === 'mobile';
+  const { isFullscreen, toggleFullscreen } = useFullscreen();
 
   const activeWindowId = useWindowStore((s) => s.activeWindowId);
   const windows = useWindowStore((s) => s.windows);
@@ -53,6 +58,18 @@ export function MenuBar() {
   }, []);
 
   useEffect(() => {
+    const sub = liveQuery(() =>
+      nexusDb.notifications.filter((n) => !n.isRead).count()
+    ).subscribe({
+      next: (count) => setUnreadCount(count),
+      error: () => {
+        // Non-fatal
+      },
+    });
+    return () => sub.unsubscribe();
+  }, []);
+
+  useEffect(() => {
     const handleOutside = (e: PointerEvent): void => {
       if (barRef.current && !barRef.current.contains(e.target as Node)) {
         setOpenDropdown(null);
@@ -70,6 +87,16 @@ export function MenuBar() {
       onSelect: () => openWindow('system-info'),
     },
     {
+      id: 'sys-launcher',
+      label: 'App Launcher',
+      onSelect: () => openWindow('app-launcher'),
+    },
+    {
+      id: 'sys-notifications',
+      label: 'Notification Center',
+      onSelect: () => openWindow('notification-center'),
+    },
+    {
       id: 'sys-settings',
       label: 'Settings',
       onSelect: () => openWindow('settings'),
@@ -80,9 +107,15 @@ export function MenuBar() {
       onSelect: () => openWindow('task-manager'),
     },
     {
+      id: 'sys-fullscreen',
+      label: isFullscreen ? 'To‘liq ekrandan chiqish' : 'To‘liq ekran rejimi',
+      shortcut: 'Esc',
+      dividerBefore: true,
+      onSelect: () => void toggleFullscreen(),
+    },
+    {
       id: 'sys-theme',
       label: theme === 'dark' ? 'Light rejimga o‘tish' : 'Dark rejimga o‘tish',
-      dividerBefore: true,
       onSelect: () => toggleTheme(),
     },
     {
@@ -140,6 +173,8 @@ export function MenuBar() {
     setNotifPopoverOpen(false);
     setOpenDropdown(openDropdown === key ? null : key);
   };
+
+  const hasUnread = unreadCount > 0 || toasts.length > 0;
 
   return (
     <header
@@ -222,8 +257,33 @@ export function MenuBar() {
         )}
       </div>
 
-      {/* Right: Tray (Theme, Notifications, Clock) */}
-      <div className="relative flex items-center gap-1.5">
+      {/* Right: Tray (Launcher, Fullscreen, Theme, Notifications, Clock) */}
+      <div className="relative flex items-center gap-1">
+        <button
+          type="button"
+          data-testid="menubar-launcher-btn"
+          aria-label="App Launcher"
+          title="App Launcher"
+          onClick={() => openWindow('app-launcher')}
+          className="flex h-6 w-6 items-center justify-center rounded-md cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
+          style={{ color: 'var(--nx-text-secondary)' }}
+        >
+          <LayoutGrid size={13} aria-hidden="true" />
+        </button>
+
+        <button
+          type="button"
+          data-testid="menubar-fullscreen-btn"
+          aria-label={isFullscreen ? 'To‘liq ekrandan chiqish' : 'To‘liq ekran rejimi'}
+          aria-pressed={isFullscreen}
+          title={isFullscreen ? 'To‘liq ekrandan chiqish (Esc)' : 'To‘liq ekran rejimi'}
+          onClick={() => void toggleFullscreen()}
+          className="flex h-6 w-6 items-center justify-center rounded-md cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
+          style={{ color: isFullscreen ? 'var(--nx-accent)' : 'var(--nx-text-secondary)' }}
+        >
+          {isFullscreen ? <Minimize2 size={13} aria-hidden="true" /> : <Maximize2 size={13} aria-hidden="true" />}
+        </button>
+
         <button
           type="button"
           aria-label="Temani almashtirish"
@@ -236,6 +296,7 @@ export function MenuBar() {
 
         <button
           type="button"
+          data-testid="menubar-notifications-btn"
           aria-label="Bildirishnomalar"
           aria-expanded={notifPopoverOpen}
           onClick={() => {
@@ -246,8 +307,9 @@ export function MenuBar() {
           style={{ color: 'var(--nx-text-secondary)' }}
         >
           <Bell size={13} aria-hidden="true" />
-          {toasts.length > 0 && (
+          {hasUnread && (
             <span
+              data-testid="menubar-unread-dot"
               className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full"
               style={{ backgroundColor: 'var(--nx-accent)' }}
             />
@@ -273,7 +335,9 @@ export function MenuBar() {
             }}
           >
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-xs font-semibold">Faol bildirishnomalar</span>
+              <span className="text-xs font-semibold">
+                Bildirishnomalar {unreadCount > 0 ? `(${unreadCount})` : ''}
+              </span>
               {toasts.length > 0 && (
                 <button
                   type="button"
@@ -303,6 +367,22 @@ export function MenuBar() {
                 ))}
               </ul>
             )}
+
+            <button
+              type="button"
+              data-testid="menubar-open-notifications"
+              onClick={() => {
+                setNotifPopoverOpen(false);
+                openWindow('notification-center');
+              }}
+              className="mt-2 w-full rounded-lg py-1.5 text-center text-[11px] font-medium cursor-pointer"
+              style={{
+                backgroundColor: 'var(--nx-accent-soft)',
+                color: 'var(--nx-accent)',
+              }}
+            >
+              Notification Center’ni ochish
+            </button>
           </div>
         )}
       </div>

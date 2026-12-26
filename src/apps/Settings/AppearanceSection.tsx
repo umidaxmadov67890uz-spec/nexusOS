@@ -107,7 +107,15 @@ export function AppearanceSection() {
                   backgroundColor: 'var(--nx-bg-elevated)',
                 }}
               >
-                <div className="relative h-16 w-full" style={{ background: bg }}>
+                <div className="relative h-16 w-full overflow-hidden" style={wp.imageUrl ? undefined : { background: bg }}>
+                  {wp.imageUrl && (
+                    <img
+                      src={wp.imageUrl}
+                      alt={wp.name}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                  )}
                   {active && (
                     <span
                       className="absolute top-1.5 right-1.5 flex h-5 w-5 items-center justify-center rounded-full text-white shadow"
@@ -117,8 +125,13 @@ export function AppearanceSection() {
                     </span>
                   )}
                 </div>
-                <div className="px-2.5 py-1.5 text-[11px] font-medium truncate">
-                  {wp.name}
+                <div className="px-2.5 py-1.5">
+                  <div className="text-[11px] font-medium truncate">{wp.name}</div>
+                  {wp.author && (
+                    <div className="text-[10px] truncate" style={{ color: 'var(--nx-text-muted)' }}>
+                      {wp.author} · Unsplash
+                    </div>
+                  )}
                 </div>
               </button>
             );

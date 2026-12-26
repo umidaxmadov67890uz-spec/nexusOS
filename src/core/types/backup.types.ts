@@ -1,5 +1,10 @@
 import type { VfsNode } from './vfs.types';
-import type { CalendarEventRecord, NotificationRecord, SettingsSnapshot } from './system.types';
+import type {
+  CalendarEventRecord,
+  NotificationRecord,
+  SettingsSnapshot,
+  TaskRecord,
+} from './system.types';
 
 export const NEXUS_BACKUP_APP_ID = 'nexus-os';
 export const NEXUS_BACKUP_SCHEMA_VERSION = 1;
@@ -28,6 +33,7 @@ export interface NexusBackupPayloadV1 {
     calendarEvents: CalendarEventRecord[];
     mediaPlaylists: MediaPlaylistRecord[];
     notifications: NotificationRecord[];
+    tasks?: TaskRecord[];
   };
   settings: SettingsSnapshot;
 }

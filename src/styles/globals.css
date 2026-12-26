@@ -41,6 +41,37 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Global Custom Scrollbar (Chromium, Edge, Safari, Firefox) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--nx-scrollbar-thumb) var(--nx-scrollbar-track);
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: var(--nx-scrollbar-track);
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--nx-scrollbar-thumb);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+  transition: background-color 150ms ease;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--nx-accent) 55%, var(--nx-scrollbar-thumb-hover));
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

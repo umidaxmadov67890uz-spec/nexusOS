@@ -43,11 +43,14 @@ export interface CalendarEventRecord {
 
 export type NotificationLevel = 'info' | 'success' | 'warning' | 'error';
 
+export type NotificationCategory = 'system' | 'files' | 'calendar' | 'tasks' | 'media' | 'app';
+
 export interface NotificationRecord {
   id: string;
   title: string;
   body: string;
   level: NotificationLevel;
+  category?: NotificationCategory;
   sourceAppId?: AppId;
   actionLaunch?: {
     appId: AppId;
@@ -55,6 +58,22 @@ export interface NotificationRecord {
   };
   isRead: boolean;
   createdAt: number;
+}
+
+export type TaskStatus = 'active' | 'completed';
+export type TaskPriority = 'low' | 'medium' | 'high';
+
+export interface TaskRecord {
+  id: string;
+  title: string;
+  description: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  category: string;
+  dueAt: number | null;
+  createdAt: number;
+  updatedAt: number;
+  completedAt: number | null;
 }
 
 export interface StorageTelemetry {
