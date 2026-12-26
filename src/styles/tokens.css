@@ -1,0 +1,130 @@
+/* Nexus OS Design Tokens — Light & Dark modes with WCAG AA contrast and restrained glass */
+:root {
+  --nx-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
+  --nx-font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  /* Radii */
+  --nx-radius-sm: 6px;
+  --nx-radius-md: 10px;
+  --nx-radius-lg: 14px;
+  --nx-radius-xl: 18px;
+
+  /* Lightweight shadows */
+  --nx-shadow-window: 0 18px 44px -12px rgba(0, 0, 0, 0.22), 0 0 0 1px var(--nx-border-subtle);
+  --nx-shadow-window-active: 0 24px 56px -12px rgba(0, 0, 0, 0.32), 0 0 0 1px var(--nx-border-strong);
+  --nx-shadow-popover: 0 12px 32px -8px rgba(0, 0, 0, 0.24), 0 0 0 1px var(--nx-border-subtle);
+
+  /* Shell blur kept modest for 60fps performance */
+  --nx-blur-shell: blur(16px);
+
+  /* Accent (calm blue, customizable via settings without neon) */
+  --nx-accent: #2563eb;
+  --nx-accent-hover: #1d4ed8;
+  --nx-accent-soft: rgba(37, 99, 235, 0.14);
+  --nx-accent-contrast: #ffffff;
+
+  /* Semantic colors */
+  --nx-success: #16a34a;
+  --nx-warning: #d97706;
+  --nx-danger: #dc2626;
+
+  /* Light Mode Surfaces */
+  --nx-bg-desktop: #e5e8ef;
+  --nx-bg-window: rgba(255, 255, 255, 0.94);
+  --nx-bg-window-header: rgba(246, 247, 249, 0.88);
+  --nx-bg-shell: rgba(250, 251, 253, 0.82);
+  --nx-bg-elevated: #ffffff;
+  --nx-bg-subtle: rgba(15, 23, 42, 0.05);
+  --nx-bg-subtle-hover: rgba(15, 23, 42, 0.09);
+
+  /* Light Mode Text */
+  --nx-text-primary: #111827;
+  --nx-text-secondary: #4b5563;
+  --nx-text-muted: #6b7280;
+
+  /* Light Mode Borders */
+  --nx-border-subtle: rgba(15, 23, 42, 0.1);
+  --nx-border-strong: rgba(15, 23, 42, 0.18);
+
+  /* Accessible Focus Ring */
+  --nx-focus-ring: 0 0 0 2px #ffffff, 0 0 0 4px #2563eb;
+}
+
+:root[data-theme='dark'] {
+  --nx-accent: #3b82f6;
+  --nx-accent-hover: #60a5fa;
+  --nx-accent-soft: rgba(59, 130, 246, 0.2);
+  --nx-accent-contrast: #ffffff;
+
+  --nx-success: #22c55e;
+  --nx-warning: #f59e0b;
+  --nx-danger: #ef4444;
+
+  /* Dark Mode Surfaces (high enough opacity for crisp contrast) */
+  --nx-bg-desktop: #111318;
+  --nx-bg-window: rgba(28, 30, 36, 0.95);
+  --nx-bg-window-header: rgba(36, 39, 46, 0.9);
+  --nx-bg-shell: rgba(24, 26, 32, 0.82);
+  --nx-bg-elevated: #23262e;
+  --nx-bg-subtle: rgba(255, 255, 255, 0.07);
+  --nx-bg-subtle-hover: rgba(255, 255, 255, 0.12);
+
+  /* Dark Mode Text */
+  --nx-text-primary: #f3f4f6;
+  --nx-text-secondary: #c4c9d4;
+  --nx-text-muted: #9ca3af;
+
+  /* Dark Mode Borders */
+  --nx-border-subtle: rgba(255, 255, 255, 0.11);
+  --nx-border-strong: rgba(255, 255, 255, 0.2);
+
+  --nx-shadow-window: 0 18px 48px -12px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--nx-border-subtle);
+  --nx-shadow-window-active: 0 24px 60px -12px rgba(0, 0, 0, 0.72), 0 0 0 1px var(--nx-border-strong);
+  --nx-shadow-popover: 0 12px 36px -8px rgba(0, 0, 0, 0.6), 0 0 0 1px var(--nx-border-subtle);
+
+  --nx-focus-ring: 0 0 0 2px #181a20, 0 0 0 4px #60a5fa;
+}
+
+/* Accent Color Overrides (Light) */
+:root[data-accent='indigo'] {
+  --nx-accent: #4f46e5;
+  --nx-accent-hover: #4338ca;
+  --nx-accent-soft: rgba(79, 70, 229, 0.14);
+}
+:root[data-accent='emerald'] {
+  --nx-accent: #059669;
+  --nx-accent-hover: #047857;
+  --nx-accent-soft: rgba(5, 150, 105, 0.14);
+}
+:root[data-accent='amber'] {
+  --nx-accent: #d97706;
+  --nx-accent-hover: #b45309;
+  --nx-accent-soft: rgba(217, 119, 6, 0.14);
+}
+:root[data-accent='slate'] {
+  --nx-accent: #475569;
+  --nx-accent-hover: #334155;
+  --nx-accent-soft: rgba(71, 85, 105, 0.14);
+}
+
+/* Accent Color Overrides (Dark) */
+:root[data-theme='dark'][data-accent='indigo'] {
+  --nx-accent: #6366f1;
+  --nx-accent-hover: #818cf8;
+  --nx-accent-soft: rgba(99, 102, 241, 0.22);
+}
+:root[data-theme='dark'][data-accent='emerald'] {
+  --nx-accent: #10b981;
+  --nx-accent-hover: #34d399;
+  --nx-accent-soft: rgba(16, 185, 129, 0.2);
+}
+:root[data-theme='dark'][data-accent='amber'] {
+  --nx-accent: #f59e0b;
+  --nx-accent-hover: #fbbf24;
+  --nx-accent-soft: rgba(245, 158, 11, 0.2);
+}
+:root[data-theme='dark'][data-accent='slate'] {
+  --nx-accent: #64748b;
+  --nx-accent-hover: #94a3b8;
+  --nx-accent-soft: rgba(100, 116, 139, 0.24);
+}
