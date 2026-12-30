@@ -260,10 +260,53 @@ export function MediaPlayerApp({ win }: MediaPlayerAppProps) {
 
   const isVideo = activeNode ? getPreviewKind(activeNode) === 'video' : false;
 
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>): void => {
+    const target = e.target as HTMLElement;
+    if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') {
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+    if (e.code === 'Space') {
+      e.preventDefault();
+      togglePlay();
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      if (e.shiftKey) {
+        stepTrack(-1);
+      } else if (mediaRef.current && duration > 0) {
+        const next = Math.max(0, mediaRef.current.currentTime - 5);
+        mediaRef.current.currentTime = next;
+        setCurrentTime(next);
+      }
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      if (e.shiftKey) {
+        stepTrack(1);
+      } else if (mediaRef.current && duration > 0) {
+        const next = Math.min(duration, mediaRef.current.currentTime + 5);
+        mediaRef.current.currentTime = next;
+        setCurrentTime(next);
+      }
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setVolume((v) => Math.min(1, Number((v + 0.1).toFixed(2))));
+      if (muted) setMuted(false);
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setVolume((v) => Math.max(0, Number((v - 0.1).toFixed(2))));
+    } else if (e.key.toLowerCase() === 'm') {
+      e.preventDefault();
+      setMuted((m) => !m);
+    }
+  };
+
   return (
     <div
+      tabIndex={-1}
       data-testid="media-player-app"
-      className={`flex h-full w-full overflow-hidden ${isMobile ? 'flex-col' : 'flex-row'}`}
+      onKeyDown={handleKeyDown}
+      className={`flex h-full w-full overflow-hidden outline-none ${isMobile ? 'flex-col' : 'flex-row'}`}
       style={{ backgroundColor: 'var(--nx-bg-elevated)', color: 'var(--nx-text-primary)' }}
     >
       {/* Left Library & Playlists */}

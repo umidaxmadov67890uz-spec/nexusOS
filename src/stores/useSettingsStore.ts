@@ -29,6 +29,7 @@ export function createDefaultSettingsSnapshot(): SettingsSnapshot {
     desktopSortBy: 'manual',
     reduceMotion: false,
     dndMode: false,
+    remindersEnabled: true,
     pinnedApps: getPinnedDefaultAppIds(),
   };
 }
@@ -48,6 +49,7 @@ interface SettingsStoreState extends SettingsSnapshot {
   setDesktopSortBy: (desktopSortBy: DesktopSortBy) => void;
   setReduceMotion: (reduceMotion: boolean) => void;
   setDndMode: (dndMode: boolean) => void;
+  setRemindersEnabled: (remindersEnabled: boolean) => void;
   setPinnedApps: (pinnedApps: AppId[]) => void;
   togglePinnedApp: (appId: AppId) => void;
   movePinnedApp: (appId: AppId, direction: -1 | 1) => void;
@@ -78,6 +80,7 @@ export const useSettingsStore = create<SettingsStoreState>()(
       setDesktopSortBy: (desktopSortBy) => set({ desktopSortBy }),
       setReduceMotion: (reduceMotion) => set({ reduceMotion }),
       setDndMode: (dndMode) => set({ dndMode }),
+      setRemindersEnabled: (remindersEnabled) => set({ remindersEnabled }),
       setPinnedApps: (pinnedApps) => set({ pinnedApps }),
       togglePinnedApp: (appId) =>
         set((state) => {
@@ -117,6 +120,7 @@ export const useSettingsStore = create<SettingsStoreState>()(
           desktopSortBy: state.desktopSortBy ?? 'manual',
           reduceMotion: state.reduceMotion,
           dndMode: state.dndMode,
+          remindersEnabled: state.remindersEnabled ?? true,
           pinnedApps: [...state.pinnedApps],
         };
       },
@@ -147,6 +151,7 @@ export const useSettingsStore = create<SettingsStoreState>()(
         desktopSortBy: state.desktopSortBy ?? 'manual',
         reduceMotion: state.reduceMotion,
         dndMode: state.dndMode,
+        remindersEnabled: state.remindersEnabled ?? true,
         pinnedApps: state.pinnedApps,
       }),
     }

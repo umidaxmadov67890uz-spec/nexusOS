@@ -315,6 +315,22 @@ export function SystemInfoApp() {
                 value={formatBytes(telemetry?.indexedDbBreakdown.blobBytes)}
               />
               <InfoRow
+                label="Tadbirlar / Vazifalar"
+                value={
+                  telemetry
+                    ? `${telemetry.indexedDbBreakdown.calendarEventCount} / ${telemetry.indexedDbBreakdown.taskCount}`
+                    : '—'
+                }
+              />
+              <InfoRow
+                label="Pleylist / Bildirishnomalar"
+                value={
+                  telemetry
+                    ? `${telemetry.indexedDbBreakdown.playlistCount} / ${telemetry.indexedDbBreakdown.notificationCount}`
+                    : '—'
+                }
+              />
+              <InfoRow
                 label="LocalStorage hajmi"
                 value={formatBytes(telemetry?.localStorageBytes)}
               />

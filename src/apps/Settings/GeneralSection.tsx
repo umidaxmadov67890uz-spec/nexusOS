@@ -13,7 +13,9 @@ import { SettingCard, SettingToggleRow } from './SettingControls';
 
 export function GeneralSection() {
   const dndMode = useSettingsStore((s) => s.dndMode);
+  const remindersEnabled = useSettingsStore((s) => s.remindersEnabled ?? true);
   const setDndMode = useSettingsStore((s) => s.setDndMode);
+  const setRemindersEnabled = useSettingsStore((s) => s.setRemindersEnabled);
   const resetToDefaults = useSettingsStore((s) => s.resetToDefaults);
   const openConfirmDialog = useDesktopStore((s) => s.openConfirmDialog);
   const openWindow = useWindowStore((s) => s.openWindow);
@@ -69,15 +71,25 @@ export function GeneralSection() {
         </div>
       </SettingCard>
 
-      <SettingCard title="Bildirishnomalar va rejim">
-        <SettingToggleRow
-          id="general-dnd-switch"
-          testId="settings-dnd-mode"
-          label="Bezovta qilinmasin (Do Not Disturb)"
-          description="Faqat muhim xato xabarlari ekranda ko‘rsatiladi"
-          checked={dndMode}
-          onChange={setDndMode}
-        />
+      <SettingCard title="Bildirishnomalar va eslatmalar">
+        <div className="divide-y" style={{ borderColor: 'var(--nx-border-subtle)' }}>
+          <SettingToggleRow
+            id="general-dnd-switch"
+            testId="settings-dnd-mode"
+            label="Bezovta qilinmasin (Do Not Disturb)"
+            description="Faqat muhim xato xabarlari ekranda ko‘rsatiladi"
+            checked={dndMode}
+            onChange={setDndMode}
+          />
+          <SettingToggleRow
+            id="general-reminders-switch"
+            testId="settings-reminders-enabled"
+            label="Taqvim va vazifa eslatmalari"
+            description="Muddati yaqinlashgan tadbir va vazifalar uchun bildirishnoma yaratish"
+            checked={remindersEnabled}
+            onChange={setRemindersEnabled}
+          />
+        </div>
       </SettingCard>
 
       <SettingCard

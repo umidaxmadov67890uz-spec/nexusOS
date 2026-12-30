@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { format } from 'date-fns';
-import { Bell, Layers, LayoutGrid, Maximize2, Minimize2, Moon, Sun } from 'lucide-react';
+import { Bell, Layers, LayoutGrid, Maximize2, Minimize2, Moon, Search, Sun, Terminal } from 'lucide-react';
 import { getAppManifest } from '@/core/registry/appRegistry';
 import { nexusDb } from '@/core/storage/db';
 import { useViewportMode } from '@/core/kernel/responsiveHook';
@@ -10,6 +10,7 @@ import { useWindowStore } from '@/stores/useWindowStore';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useDesktopStore } from '@/stores/useDesktopStore';
 import { useNotificationStore } from '@/stores/useNotificationStore';
+import { useOverlayStore } from '@/stores/useOverlayStore';
 
 interface MenuDropdownItem {
   id: string;
@@ -48,6 +49,8 @@ export function MenuBar() {
   const setOpenDropdown = useDesktopStore((s) => s.setOpenMenuBarDropdown);
   const toasts = useNotificationStore((s) => s.toasts);
   const clearToasts = useNotificationStore((s) => s.clearToasts);
+  const openGlobalSearch = useOverlayStore((s) => s.openGlobalSearch);
+  const openCommandPalette = useOverlayStore((s) => s.openCommandPalette);
 
   const activeWindow = activeWindowId ? windows[activeWindowId] : undefined;
   const activeManifest = activeWindow ? getAppManifest(activeWindow.appId) : null;
@@ -87,8 +90,26 @@ export function MenuBar() {
       onSelect: () => openWindow('system-info'),
     },
     {
+      id: 'sys-search',
+      label: 'Global Search',
+      shortcut: 'Ctrl+K',
+      onSelect: () => openGlobalSearch(),
+    },
+    {
+      id: 'sys-palette',
+      label: 'Command Palette',
+      shortcut: 'Ctrl+Shift+P',
+      onSelect: () => openCommandPalette(),
+    },
+    {
+      id: 'sys-shortcuts',
+      label: 'Keyboard Shortcuts',
+      onSelect: () => openWindow('settings', { section: 'shortcuts' }),
+    },
+    {
       id: 'sys-launcher',
       label: 'App Launcher',
+      dividerBefore: true,
       onSelect: () => openWindow('app-launcher'),
     },
     {
@@ -257,8 +278,32 @@ export function MenuBar() {
         )}
       </div>
 
-      {/* Right: Tray (Launcher, Fullscreen, Theme, Notifications, Clock) */}
+      {/* Right: Tray (Search, Palette, Launcher, Fullscreen, Theme, Notifications, Clock) */}
       <div className="relative flex items-center gap-1">
+        <button
+          type="button"
+          data-testid="menubar-search-btn"
+          aria-label="Global Search"
+          title="Global Search (Ctrl+K)"
+          onClick={() => openGlobalSearch()}
+          className="flex h-6 w-6 items-center justify-center rounded-md cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
+          style={{ color: 'var(--nx-text-secondary)' }}
+        >
+          <Search size={13} aria-hidden="true" />
+        </button>
+
+        <button
+          type="button"
+          data-testid="menubar-palette-btn"
+          aria-label="Command Palette"
+          title="Command Palette (Ctrl+Shift+P)"
+          onClick={() => openCommandPalette()}
+          className="hidden sm:flex h-6 w-6 items-center justify-center rounded-md cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
+          style={{ color: 'var(--nx-text-secondary)' }}
+        >
+          <Terminal size={13} aria-hidden="true" />
+        </button>
+
         <button
           type="button"
           data-testid="menubar-launcher-btn"

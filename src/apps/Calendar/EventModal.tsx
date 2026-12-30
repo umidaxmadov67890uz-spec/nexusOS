@@ -53,6 +53,11 @@ export function EventModal({
   );
   const [allDay, setAllDay] = useState(initialEvent?.allDay ?? false);
   const [color, setColor] = useState(initialEvent?.color ?? CALENDAR_COLORS[0]!.id);
+  const [reminderMinutes, setReminderMinutes] = useState<string>(
+    initialEvent?.reminderMinutes !== null && initialEvent?.reminderMinutes !== undefined
+      ? String(initialEvent.reminderMinutes)
+      : ''
+  );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -78,6 +83,12 @@ export function EventModal({
 
     setSaving(true);
     setError(null);
+    const parsedReminder = reminderMinutes === '' ? null : Number(reminderMinutes);
+    const timeOrReminderChanged =
+      !initialEvent ||
+      initialEvent.startAt !== startAt ||
+      initialEvent.reminderMinutes !== parsedReminder;
+
     const record: CalendarEventRecord = {
       id: initialEvent?.id ?? crypto.randomUUID(),
       title: cleanTitle,
@@ -86,8 +97,8 @@ export function EventModal({
       endAt: endAtRaw,
       allDay,
       color,
-      reminderMinutes: initialEvent?.reminderMinutes ?? null,
-      notified: initialEvent?.notified ?? false,
+      reminderMinutes: parsedReminder,
+      notified: timeOrReminderChanged ? false : initialEvent.notified,
     };
 
     try {
@@ -215,14 +226,41 @@ export function EventModal({
           )}
         </div>
 
-        <label className="inline-flex items-center gap-2 text-xs cursor-pointer">
-          <input
-            type="checkbox"
-            checked={allDay}
-            onChange={(e) => setAllDay(e.target.checked)}
-          />
-          <span>Kun bo‘yi</span>
-        </label>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <label className="inline-flex items-center gap-2 text-xs cursor-pointer">
+            <input
+              type="checkbox"
+              checked={allDay}
+              onChange={(e) => setAllDay(e.target.checked)}
+            />
+            <span>Kun bo‘yi</span>
+          </label>
+
+          <div className="flex items-center gap-2">
+            <label htmlFor="cal-reminder" className="text-[11px] font-medium" style={{ color: 'var(--nx-text-secondary)' }}>
+              Eslatma
+            </label>
+            <select
+              id="cal-reminder"
+              data-testid="cal-event-reminder"
+              value={reminderMinutes}
+              onChange={(e) => setReminderMinutes(e.target.value)}
+              className="rounded-lg border px-2 py-1 text-xs outline-none cursor-pointer"
+              style={{
+                backgroundColor: 'var(--nx-bg-window)',
+                borderColor: 'var(--nx-border-subtle)',
+                color: 'var(--nx-text-primary)',
+              }}
+            >
+              <option value="">Yo‘q</option>
+              <option value="0">O‘z vaqtida</option>
+              <option value="5">5 daqiqa oldin</option>
+              <option value="15">15 daqiqa oldin</option>
+              <option value="30">30 daqiqa oldin</option>
+              <option value="60">1 soat oldin</option>
+            </select>
+          </div>
+        </div>
 
         <div className="space-y-1">
           <label htmlFor="cal-desc" className="block text-xs font-medium" style={{ color: 'var(--nx-text-secondary)' }}>

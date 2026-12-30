@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie';
+export { Dexie };
 import type { VfsBlobRecord, VfsNode } from '@/core/types/vfs.types';
 import type {
   CalendarEventRecord,
@@ -9,7 +10,7 @@ import type { MediaPlaylistRecord } from '@/core/types/backup.types';
 import { normalizeNexusError } from '@/core/errors/nexusError';
 
 export const DEFAULT_NEXUS_DB_NAME = 'NexusOS_DB';
-export const CURRENT_DB_SCHEMA_VERSION = 2;
+export const CURRENT_DB_SCHEMA_VERSION = 3;
 
 /**
  * IndexedDB database powered by Dexie.js.
@@ -35,7 +36,7 @@ export class NexusDatabase extends Dexie {
       notifications: '&id, createdAt',
     });
 
-    this.version(CURRENT_DB_SCHEMA_VERSION).stores({
+    this.version(2).stores({
       vfsNodes: '&id, parentId, trashRootId, name, extension, updatedAt',
       vfsBlobs: '&nodeId',
       calendarEvents: '&id, startAt, endAt',
@@ -43,6 +44,31 @@ export class NexusDatabase extends Dexie {
       notifications: '&id, createdAt',
       tasks: '&id, status, priority, category, dueAt, updatedAt',
     });
+
+    this.version(CURRENT_DB_SCHEMA_VERSION)
+      .stores({
+        vfsNodes: '&id, parentId, trashRootId, name, extension, updatedAt',
+        vfsBlobs: '&nodeId',
+        calendarEvents: '&id, startAt, endAt',
+        mediaPlaylists: '&id, name, createdAt',
+        notifications: '&id, isRead, category, createdAt',
+        tasks: '&id, status, priority, category, dueAt, updatedAt',
+      })
+      .upgrade(async (tx) => {
+        await tx
+          .table('tasks')
+          .toCollection()
+          .modify((task: Partial<TaskRecord>) => {
+            if (task.notified === undefined) task.notified = false;
+            if (task.reminderMinutes === undefined) task.reminderMinutes = null;
+          });
+        await tx
+          .table('calendarEvents')
+          .toCollection()
+          .modify((ev: Partial<CalendarEventRecord>) => {
+            if (ev.notified === undefined) ev.notified = false;
+          });
+      });
   }
 }
 

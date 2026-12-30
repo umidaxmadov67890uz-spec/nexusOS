@@ -6,6 +6,7 @@ import type { VfsNode } from '@/core/types/vfs.types';
 import { nexusDb } from '@/core/storage/db';
 import { VFS_ROOT_IDS, seedDatabase } from '@/core/storage/seed';
 import { vfsService } from '@/core/storage/vfsService';
+import { openVfsNode } from '@/core/kernel/fileOpener';
 import { normalizeNexusError } from '@/core/errors/nexusError';
 import { useViewportMode } from '@/core/kernel/responsiveHook';
 import { formatBytes, triggerBlobDownload } from '@/core/utils/formatters';
@@ -370,11 +371,10 @@ export function FileManagerApp({ win }: FileManagerAppProps) {
   };
 
   const handleOpenNode = (node: VfsNode): void => {
-    if (node.kind === 'folder') {
-      navigateToFolder(node.id);
-    } else {
-      setPreviewNode(node);
-    }
+    openVfsNode(node, {
+      onOpenFolder: navigateToFolder,
+      onPreviewFile: setPreviewNode,
+    });
   };
 
   const handleItemContextMenu = (node: VfsNode, x: number, y: number): void => {
@@ -544,6 +544,9 @@ export function FileManagerApp({ win }: FileManagerAppProps) {
     } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedIds.length > 0) {
       e.preventDefault();
       void handleMoveToTrash(selectedIds);
+    } else if (e.altKey && e.shiftKey && key === 'n') {
+      e.preventDefault();
+      setCreateModalKind('folder');
     } else if (e.key === 'Escape') {
       setSelectedIds([]);
       setRenamingId(null);

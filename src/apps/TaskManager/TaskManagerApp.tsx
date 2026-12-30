@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { format, isSameDay } from 'date-fns';
-import { Check, Edit3, Plus, Search, Trash2, X } from 'lucide-react';
+import { Calendar as CalendarIcon, Check, Edit3, Plus, Search, Trash2, X } from 'lucide-react';
+import type { WindowState } from '@/core/types/window.types';
 import type { TaskPriority, TaskRecord } from '@/core/types/system.types';
 import { ensureDbOpen, nexusDb } from '@/core/storage/db';
 import { normalizeNexusError } from '@/core/errors/nexusError';
 import { useDesktopStore } from '@/stores/useDesktopStore';
 import { useNotificationStore } from '@/stores/useNotificationStore';
+import { useWindowStore } from '@/stores/useWindowStore';
 import { TASK_CATEGORIES, TaskModal } from './TaskModal';
 
 type TaskFilter = 'all' | 'active' | 'completed' | 'today' | 'overdue';
@@ -24,19 +26,29 @@ const PRIORITY_BADGE: Record<TaskPriority, { label: string; color: string; bg: s
   low: { label: 'Past', color: '#059669', bg: 'rgba(5,150,105,0.14)' },
 };
 
-export function TaskManagerApp() {
+interface TaskManagerAppProps {
+  win?: WindowState;
+}
+
+export function TaskManagerApp({ win }: TaskManagerAppProps) {
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
   const [filter, setFilter] = useState<TaskFilter>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [sortBy, setSortBy] = useState<TaskSort>('priority');
   const [searchQuery, setSearchQuery] = useState('');
+  const [highlightedTaskId, setHighlightedTaskId] = useState<string | null>(
+    win?.launchParams?.taskId ?? null
+  );
   const [modalState, setModalState] = useState<{ open: boolean; task: TaskRecord | null }>({
     open: false,
     task: null,
   });
 
+  const handledActionNonceRef = useRef<number | undefined>(undefined);
+
   const openConfirmDialog = useDesktopStore((s) => s.openConfirmDialog);
   const pushNotification = useNotificationStore((s) => s.pushNotification);
+  const openWindow = useWindowStore((s) => s.openWindow);
 
   useEffect(() => {
     let cancelled = false;
@@ -62,6 +74,19 @@ export function TaskManagerApp() {
       sub?.unsubscribe();
     };
   }, [pushNotification]);
+
+  useEffect(() => {
+    if (win?.launchParams?.taskId) {
+      setFilter('all');
+      setCategoryFilter('all');
+      setSearchQuery('');
+      setHighlightedTaskId(win.launchParams.taskId);
+    }
+    if (win?.launchParams?.action === 'new-task' && win.launchParams.nonce !== handledActionNonceRef.current) {
+      handledActionNonceRef.current = win.launchParams.nonce;
+      setModalState({ open: true, task: null });
+    }
+  }, [win?.launchParams?.taskId, win?.launchParams?.action, win?.launchParams?.nonce]);
 
   const nowMs = Date.now();
   const todayDate = new Date(nowMs);
@@ -144,10 +169,24 @@ export function TaskManagerApp() {
     });
   };
 
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>): void => {
+    if (modalState.open) return;
+    const target = e.target as HTMLElement;
+    if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') {
+      return;
+    }
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'n') {
+      e.preventDefault();
+      setModalState({ open: true, task: null });
+    }
+  };
+
   return (
     <div
+      tabIndex={-1}
       data-testid="task-manager-app"
-      className="relative flex h-full w-full flex-col overflow-hidden"
+      onKeyDown={handleKeyDown}
+      className="relative flex h-full w-full flex-col overflow-hidden outline-none"
       style={{ backgroundColor: 'var(--nx-bg-elevated)', color: 'var(--nx-text-primary)' }}
     >
       {/* Top Stats & Progress */}
@@ -279,16 +318,18 @@ export function TaskManagerApp() {
           visibleTasks.map((task) => {
             const pStyle = PRIORITY_BADGE[task.priority];
             const isOverdue = task.status === 'active' && task.dueAt !== null && task.dueAt < nowMs;
+            const isHighlighted = highlightedTaskId === task.id;
             return (
               <div
                 key={task.id}
                 data-testid={`task-item-${task.id}`}
                 data-task-title={task.title}
                 data-task-status={task.status}
+                data-highlighted={isHighlighted ? 'true' : 'false'}
                 className="flex items-start gap-3 rounded-xl border p-3 transition-colors"
                 style={{
-                  borderColor: 'var(--nx-border-subtle)',
-                  backgroundColor: 'var(--nx-bg-subtle)',
+                  borderColor: isHighlighted ? 'var(--nx-accent)' : 'var(--nx-border-subtle)',
+                  backgroundColor: isHighlighted ? 'var(--nx-accent-soft)' : 'var(--nx-bg-subtle)',
                   opacity: task.status === 'completed' ? 0.72 : 1,
                 }}
               >
@@ -348,6 +389,18 @@ export function TaskManagerApp() {
                 </div>
 
                 <div className="flex items-center gap-1 shrink-0">
+                  {task.dueAt !== null && (
+                    <button
+                      type="button"
+                      title="Taqvimda ko‘rish"
+                      aria-label={`${task.title} taqvimda ko‘rish`}
+                      onClick={() => openWindow('calendar', { dateMs: task.dueAt! })}
+                      className="rounded-lg p-1.5 cursor-pointer hover:bg-black/5 dark:hover:bg-white/10"
+                      style={{ color: 'var(--nx-accent)' }}
+                    >
+                      <CalendarIcon size={13} />
+                    </button>
+                  )}
                   <button
                     type="button"
                     aria-label={`${task.title} tahrirlash`}

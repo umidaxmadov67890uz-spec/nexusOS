@@ -26,6 +26,7 @@ export interface SettingsSnapshot {
   desktopSortBy?: DesktopSortBy;
   reduceMotion: boolean;
   dndMode: boolean;
+  remindersEnabled?: boolean;
   pinnedApps: AppId[];
 }
 
@@ -71,6 +72,8 @@ export interface TaskRecord {
   priority: TaskPriority;
   category: string;
   dueAt: number | null;
+  reminderMinutes?: number | null;
+  notified?: boolean;
   createdAt: number;
   updatedAt: number;
   completedAt: number | null;
@@ -86,6 +89,8 @@ export interface StorageTelemetry {
     nodeCount: number;
     blobBytes: number;
     calendarEventCount: number;
+    taskCount: number;
+    playlistCount: number;
     notificationCount: number;
   };
   localStorageBytes: number;

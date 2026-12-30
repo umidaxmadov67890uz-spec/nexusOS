@@ -67,12 +67,15 @@ export async function getStorageTelemetry(db: NexusDatabase = nexusDb): Promise<
   try {
     await ensureDbOpen(db);
 
-    const [nodeCount, blobs, calendarEventCount, notificationCount] = await Promise.all([
-      db.vfsNodes.count(),
-      db.vfsBlobs.toArray(),
-      db.calendarEvents.count(),
-      db.notifications.count(),
-    ]);
+    const [nodeCount, blobs, calendarEventCount, taskCount, playlistCount, notificationCount] =
+      await Promise.all([
+        db.vfsNodes.count(),
+        db.vfsBlobs.toArray(),
+        db.calendarEvents.count(),
+        db.tasks.count(),
+        db.mediaPlaylists.count(),
+        db.notifications.count(),
+      ]);
 
     const encoder = new TextEncoder();
     let blobBytes = 0;
@@ -107,6 +110,8 @@ export async function getStorageTelemetry(db: NexusDatabase = nexusDb): Promise<
         nodeCount,
         blobBytes,
         calendarEventCount,
+        taskCount,
+        playlistCount,
         notificationCount,
       },
       localStorageBytes: measureLocalStorageBytes(),

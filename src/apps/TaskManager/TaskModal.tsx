@@ -29,6 +29,11 @@ export function TaskModal({ initialTask, onCancel, onSave }: TaskModalProps) {
   const [dueDateStr, setDueDateStr] = useState<string>(
     initialTask?.dueAt ? format(new Date(initialTask.dueAt), 'yyyy-MM-dd') : ''
   );
+  const [reminderMinutes, setReminderMinutes] = useState<string>(
+    initialTask?.reminderMinutes !== null && initialTask?.reminderMinutes !== undefined
+      ? String(initialTask.reminderMinutes)
+      : ''
+  );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -43,6 +48,13 @@ export function TaskModal({ initialTask, onCancel, onSave }: TaskModalProps) {
     setSaving(true);
     setError(null);
     const now = Date.now();
+    const nextDueAt = parseDueEndOfDay(dueDateStr);
+    const nextReminder = nextDueAt && reminderMinutes !== '' ? Number(reminderMinutes) : null;
+    const reminderReset =
+      !initialTask ||
+      initialTask.dueAt !== nextDueAt ||
+      initialTask.reminderMinutes !== nextReminder;
+
     const record: TaskRecord = {
       id: initialTask?.id ?? crypto.randomUUID(),
       title: clean,
@@ -50,7 +62,9 @@ export function TaskModal({ initialTask, onCancel, onSave }: TaskModalProps) {
       status: initialTask?.status ?? 'active',
       priority,
       category,
-      dueAt: parseDueEndOfDay(dueDateStr),
+      dueAt: nextDueAt,
+      reminderMinutes: nextReminder,
+      notified: reminderReset ? false : Boolean(initialTask?.notified),
       createdAt: initialTask?.createdAt ?? now,
       updatedAt: now,
       completedAt: initialTask?.completedAt ?? null,
@@ -205,6 +219,32 @@ export function TaskModal({ initialTask, onCancel, onSave }: TaskModalProps) {
             />
           </div>
         </div>
+
+        {dueDateStr && (
+          <div className="flex items-center justify-between gap-3">
+            <label htmlFor="task-reminder" className="text-xs font-medium" style={{ color: 'var(--nx-text-secondary)' }}>
+              Muddat eslatmasi
+            </label>
+            <select
+              id="task-reminder"
+              data-testid="task-reminder-select"
+              value={reminderMinutes}
+              onChange={(e) => setReminderMinutes(e.target.value)}
+              className="rounded-lg border px-2 py-1 text-xs outline-none cursor-pointer"
+              style={{
+                backgroundColor: 'var(--nx-bg-window)',
+                borderColor: 'var(--nx-border-subtle)',
+                color: 'var(--nx-text-primary)',
+              }}
+            >
+              <option value="">Yo‘q</option>
+              <option value="0">Muddat vaqtida</option>
+              <option value="15">15 daqiqa oldin</option>
+              <option value="60">1 soat oldin</option>
+              <option value="1440">1 kun oldin</option>
+            </select>
+          </div>
+        )}
 
         {error && (
           <p className="text-xs" style={{ color: 'var(--nx-danger)' }}>

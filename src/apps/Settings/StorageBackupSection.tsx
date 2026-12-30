@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { format } from 'date-fns';
 import { Download, RefreshCw, RotateCcw, ShieldCheck, Upload } from 'lucide-react';
 import type { StorageTelemetry } from '@/core/types/system.types';
+import { NEXUS_BACKUP_SCHEMA_VERSION } from '@/core/types/backup.types';
 import { backupService } from '@/core/storage/backupService';
 import { getStorageTelemetry, requestPersistentStorage } from '@/core/storage/telemetryService';
 import { normalizeNexusError } from '@/core/errors/nexusError';
@@ -53,13 +55,14 @@ export function StorageBackupSection() {
   const handleExportBackup = async (): Promise<void> => {
     setBusyAction('export');
     try {
-      const json = await backupService.exportBackupJson();
+      const payload = await backupService.exportBackup();
+      const json = JSON.stringify(payload, null, 2);
       const blob = new Blob([json], { type: 'application/json' });
-      const dateStr = new Date().toISOString().slice(0, 10);
-      triggerBlobDownload(blob, `nexus-os-backup-${dateStr}.json`);
+      const stamp = format(new Date(payload.exportedAt), 'yyyy-MM-dd_HH-mm');
+      triggerBlobDownload(blob, `nexus-os-backup-${stamp}.json`);
       pushNotification({
-        title: 'Backup yaratildi',
-        body: 'Barcha fayllar va sozlamalar JSON formatida yuklab olindi.',
+        title: `Backup v${payload.schemaVersion} yaratildi`,
+        body: `${payload.db.vfsNodes.length} ta VFS yozuvi, ${payload.db.tasks.length} ta vazifa va sozlamalar eksport qilindi.`,
         level: 'success',
       });
     } catch (err) {
@@ -78,7 +81,7 @@ export function StorageBackupSection() {
 
       openConfirmDialog({
         title: 'Backup faylini tiklash',
-        message: `${formatDateTime(summary.exportedAt)} sanasida yaratilgan backup topildi (${summary.nodeCount} ta fayl/papka, ${summary.blobCount} ta kontent). Joriy barcha ma’lumotlar almashtiriladi. Davom etasizmi?`,
+        message: `${formatDateTime(summary.exportedAt)} sanasidagi backup (v${summary.schemaVersion}, ${formatBytes(summary.estimatedBytes)}): ${summary.nodeCount} ta fayl/papka, ${summary.blobCount} ta kontent, ${summary.calendarEventCount} ta tadbir, ${summary.taskCount} ta vazifa, ${summary.playlistCount} ta pleylist. Joriy barcha ma’lumotlar to‘liq almashtiriladi. Davom etasizmi?`,
         confirmLabel: 'Tiklashni boshlash',
         destructive: true,
         onConfirm: async () => {
@@ -88,7 +91,7 @@ export function StorageBackupSection() {
             await refreshTelemetry();
             pushNotification({
               title: 'Backup tiklandi',
-              body: `${summary.nodeCount} ta VFS yozuvi va tizim sozlamalari tiklandi.`,
+              body: `${summary.nodeCount} ta VFS yozuvi, ${summary.taskCount} ta vazifa va tizim sozlamalari tiklandi.`,
               level: 'success',
             });
           } catch (err) {
@@ -178,7 +181,7 @@ export function StorageBackupSection() {
           </div>
         )}
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-xs">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1 text-xs">
           <div className="rounded-lg p-2.5" style={{ backgroundColor: 'var(--nx-bg-elevated)' }}>
             <div className="text-[10px]" style={{ color: 'var(--nx-text-muted)' }}>
               Fayl va papkalar
@@ -193,6 +196,26 @@ export function StorageBackupSection() {
             </div>
             <div className="mt-0.5 font-semibold nx-tabular">
               {formatBytes(telemetry?.indexedDbBreakdown.blobBytes)}
+            </div>
+          </div>
+          <div className="rounded-lg p-2.5" style={{ backgroundColor: 'var(--nx-bg-elevated)' }}>
+            <div className="text-[10px]" style={{ color: 'var(--nx-text-muted)' }}>
+              Tadbir / Vazifa
+            </div>
+            <div className="mt-0.5 font-semibold nx-tabular" data-testid="settings-records-count">
+              {telemetry
+                ? `${telemetry.indexedDbBreakdown.calendarEventCount} / ${telemetry.indexedDbBreakdown.taskCount}`
+                : '—'}
+            </div>
+          </div>
+          <div className="rounded-lg p-2.5" style={{ backgroundColor: 'var(--nx-bg-elevated)' }}>
+            <div className="text-[10px]" style={{ color: 'var(--nx-text-muted)' }}>
+              Pleylist / Xabar
+            </div>
+            <div className="mt-0.5 font-semibold nx-tabular">
+              {telemetry
+                ? `${telemetry.indexedDbBreakdown.playlistCount} / ${telemetry.indexedDbBreakdown.notificationCount}`
+                : '—'}
             </div>
           </div>
           <div className="rounded-lg p-2.5" style={{ backgroundColor: 'var(--nx-bg-elevated)' }}>
@@ -233,7 +256,7 @@ export function StorageBackupSection() {
 
       <SettingCard
         title="Zaxira nusxa (Backup & Restore)"
-        description="Barcha VFS fayllar va sozlamalarni JSON faylga saqlang yoki tiklang"
+        description={`Barcha VFS fayllar, tadbirlar, vazifalar, pleylistlar va sozlamalar (Format v${NEXUS_BACKUP_SCHEMA_VERSION}, v1 mosligi bilan)`}
       >
         <div className="flex flex-wrap items-center gap-2">
           <button

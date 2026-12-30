@@ -1,9 +1,11 @@
 import {
   NEXUS_BACKUP_APP_ID,
   NEXUS_BACKUP_SCHEMA_VERSION,
+  type BackupLocalState,
   type BackupValidationResult,
   type MediaPlaylistRecord,
   type NexusBackupPayloadV1,
+  type NexusBackupPayloadV2,
   type SerializedBlobRecord,
 } from '@/core/types/backup.types';
 import type { VfsBlobRecord, VfsNode } from '@/core/types/vfs.types';
@@ -21,6 +23,10 @@ import {
   SETTINGS_STORAGE_KEY,
   useSettingsStore,
 } from '@/stores/useSettingsStore';
+import { DESKTOP_ICON_POSITIONS_KEY, useDesktopStore } from '@/stores/useDesktopStore';
+
+export const CALC_HISTORY_STORAGE_KEY = 'nexus-os:calc-history:v1';
+export const APP_USAGE_STORAGE_KEY = 'nexus-os:app-usage:v1';
 
 export interface BackupImportSummary {
   schemaVersion: number;
@@ -28,13 +34,15 @@ export interface BackupImportSummary {
   nodeCount: number;
   blobCount: number;
   calendarEventCount: number;
+  taskCount: number;
   playlistCount: number;
   notificationCount: number;
+  estimatedBytes: number;
   requiresConfirmation: true;
 }
 
 export interface PreparedBackupImport {
-  payload: NexusBackupPayloadV1;
+  payload: NexusBackupPayloadV2;
   summary: BackupImportSummary;
 }
 
@@ -54,6 +62,9 @@ interface InternalRollbackSnapshot {
   notifications: NotificationRecord[];
   tasks: TaskRecord[];
   rawLocalStorageSettings: string | null;
+  rawDesktopIcons: string | null;
+  rawCalcHistory: string | null;
+  rawAppUsage: string | null;
   settingsSnapshot: SettingsSnapshot;
 }
 
@@ -185,17 +196,107 @@ function validateSettings(raw: unknown, errors: string[]): raw is SettingsSnapsh
   ) {
     errors.push('settings.desktopSortBy qiymati noto‘g‘ri.');
   }
+  if (raw.remindersEnabled !== undefined && typeof raw.remindersEnabled !== 'boolean') {
+    errors.push('settings.remindersEnabled boolean bo‘lishi kerak.');
+  }
   return errors.length === 0;
 }
 
+function validateCalendarEvent(raw: unknown, index: number, errors: string[]): void {
+  if (!isPlainObject(raw)) {
+    errors.push(`calendarEvents[${index}] obyekt emas.`);
+    return;
+  }
+  if (typeof raw.id !== 'string' || !raw.id) errors.push(`calendarEvents[${index}].id yaroqsiz.`);
+  if (typeof raw.title !== 'string') errors.push(`calendarEvents[${index}].title yaroqsiz.`);
+  if (!isFiniteNumber(raw.startAt) || !isFiniteNumber(raw.endAt)) {
+    errors.push(`calendarEvents[${index}] vaqt maydonlari noto‘g‘ri.`);
+  }
+}
+
+function validateTaskRecord(raw: unknown, index: number, errors: string[]): void {
+  if (!isPlainObject(raw)) {
+    errors.push(`tasks[${index}] obyekt emas.`);
+    return;
+  }
+  if (typeof raw.id !== 'string' || !raw.id) errors.push(`tasks[${index}].id yaroqsiz.`);
+  if (typeof raw.title !== 'string') errors.push(`tasks[${index}].title yaroqsiz.`);
+  if (raw.status !== 'active' && raw.status !== 'completed') {
+    errors.push(`tasks[${index}].status noto‘g‘ri.`);
+  }
+}
+
+function validateMediaPlaylist(raw: unknown, index: number, errors: string[]): void {
+  if (!isPlainObject(raw)) {
+    errors.push(`mediaPlaylists[${index}] obyekt emas.`);
+    return;
+  }
+  if (typeof raw.id !== 'string' || !raw.id) errors.push(`mediaPlaylists[${index}].id yaroqsiz.`);
+  if (typeof raw.name !== 'string') errors.push(`mediaPlaylists[${index}].name yaroqsiz.`);
+  if (!Array.isArray(raw.trackNodeIds) || raw.trackNodeIds.some((id) => typeof id !== 'string')) {
+    errors.push(`mediaPlaylists[${index}].trackNodeIds massiv emas.`);
+  }
+}
+
+function validateNotificationRecord(raw: unknown, index: number, errors: string[]): void {
+  if (!isPlainObject(raw)) {
+    errors.push(`notifications[${index}] obyekt emas.`);
+    return;
+  }
+  if (typeof raw.id !== 'string' || !raw.id) errors.push(`notifications[${index}].id yaroqsiz.`);
+  if (typeof raw.title !== 'string') errors.push(`notifications[${index}].title yaroqsiz.`);
+  if (typeof raw.isRead !== 'boolean') errors.push(`notifications[${index}].isRead boolean bo‘lishi kerak.`);
+}
+
 /**
- * Future migration hook for older backup schema versions.
+ * Migrates older backup schema versions (e.g. v1) to the current v2 payload.
  */
-function migrateBackupPayload(raw: Record<string, unknown>): NexusBackupPayloadV1 {
+function migrateBackupPayload(raw: Record<string, unknown>): NexusBackupPayloadV2 {
   const version = raw.schemaVersion;
   switch (version) {
-    case 1:
-      return raw as unknown as NexusBackupPayloadV1;
+    case 1: {
+      const v1 = raw as unknown as NexusBackupPayloadV1;
+      return {
+        app: NEXUS_BACKUP_APP_ID,
+        schemaVersion: NEXUS_BACKUP_SCHEMA_VERSION,
+        exportedAt: v1.exportedAt,
+        db: {
+          vfsNodes: v1.db.vfsNodes,
+          vfsBlobs: v1.db.vfsBlobs,
+          calendarEvents: v1.db.calendarEvents.map((ev) => ({
+            ...ev,
+            notified: typeof ev.notified === 'boolean' ? ev.notified : false,
+          })),
+          mediaPlaylists: v1.db.mediaPlaylists,
+          notifications: v1.db.notifications,
+          tasks: Array.isArray(v1.db.tasks)
+            ? v1.db.tasks.map((t) => ({
+                ...t,
+                notified: typeof t.notified === 'boolean' ? t.notified : false,
+                reminderMinutes: t.reminderMinutes ?? null,
+              }))
+            : [],
+        },
+        settings: {
+          ...createDefaultSettingsSnapshot(),
+          ...v1.settings,
+        },
+      };
+    }
+    case 2: {
+      const v2 = raw as unknown as NexusBackupPayloadV2;
+      return {
+        ...v2,
+        db: {
+          ...v2.db,
+          tasks: Array.isArray(v2.db.tasks) ? v2.db.tasks : [],
+        },
+        settings: {
+          ...createDefaultSettingsSnapshot(),
+          ...v2.settings,
+        },
+      };
+    }
     default:
       throw new NexusError({
         code: 'INVALID_BACKUP',
@@ -242,12 +343,16 @@ export function validateBackupPayload(input: unknown): BackupValidationResult {
     return { valid: false, errors };
   }
 
-  const { vfsNodes, vfsBlobs, calendarEvents, mediaPlaylists, notifications } = parsed.db;
+  const { vfsNodes, vfsBlobs, calendarEvents, mediaPlaylists, notifications, tasks } = parsed.db;
   if (!Array.isArray(vfsNodes)) errors.push('db.vfsNodes massiv emas.');
   if (!Array.isArray(vfsBlobs)) errors.push('db.vfsBlobs massiv emas.');
   if (!Array.isArray(calendarEvents)) errors.push('db.calendarEvents massiv emas.');
   if (!Array.isArray(mediaPlaylists)) errors.push('db.mediaPlaylists massiv emas.');
   if (!Array.isArray(notifications)) errors.push('db.notifications massiv emas.');
+  if (tasks !== undefined && !Array.isArray(tasks)) errors.push('db.tasks massiv emas.');
+  if (parsed.schemaVersion === 2 && !Array.isArray(tasks)) {
+    errors.push('db.tasks v2 backupda massiv bo‘lishi kerak.');
+  }
 
   const nodeIds = new Set<string>();
   const fileNodeIds = new Set<string>();
@@ -278,6 +383,19 @@ export function validateBackupPayload(input: unknown): BackupValidationResult {
     vfsBlobs.forEach((blob, idx) => {
       validateSerializedBlob(blob, idx, fileNodeIds, errors);
     });
+  }
+
+  if (Array.isArray(calendarEvents)) {
+    calendarEvents.forEach((ev, idx) => validateCalendarEvent(ev, idx, errors));
+  }
+  if (Array.isArray(mediaPlaylists)) {
+    mediaPlaylists.forEach((pl, idx) => validateMediaPlaylist(pl, idx, errors));
+  }
+  if (Array.isArray(notifications)) {
+    notifications.forEach((n, idx) => validateNotificationRecord(n, idx, errors));
+  }
+  if (Array.isArray(tasks)) {
+    tasks.forEach((t, idx) => validateTaskRecord(t, idx, errors));
   }
 
   validateSettings(parsed.settings, errors);
@@ -316,6 +434,12 @@ export function createBackupService(deps: BackupServiceDeps = {}) {
 
     const rawLocalStorageSettings =
       typeof localStorage !== 'undefined' ? localStorage.getItem(storageKey) : null;
+    const rawDesktopIcons =
+      typeof localStorage !== 'undefined' ? localStorage.getItem(DESKTOP_ICON_POSITIONS_KEY) : null;
+    const rawCalcHistory =
+      typeof localStorage !== 'undefined' ? localStorage.getItem(CALC_HISTORY_STORAGE_KEY) : null;
+    const rawAppUsage =
+      typeof localStorage !== 'undefined' ? localStorage.getItem(APP_USAGE_STORAGE_KEY) : null;
 
     return {
       vfsNodes,
@@ -325,8 +449,20 @@ export function createBackupService(deps: BackupServiceDeps = {}) {
       notifications,
       tasks,
       rawLocalStorageSettings,
+      rawDesktopIcons,
+      rawCalcHistory,
+      rawAppUsage,
       settingsSnapshot: getSettings(),
     };
+  }
+
+  function restoreLocalKey(key: string, value: string | null): void {
+    if (typeof localStorage === 'undefined') return;
+    if (value === null) {
+      localStorage.removeItem(key);
+    } else {
+      localStorage.setItem(key, value);
+    }
   }
 
   async function restoreRollbackSnapshot(snapshot: InternalRollbackSnapshot): Promise<void> {
@@ -353,14 +489,23 @@ export function createBackupService(deps: BackupServiceDeps = {}) {
         }
       );
 
-      if (typeof localStorage !== 'undefined') {
-        if (snapshot.rawLocalStorageSettings === null) {
-          localStorage.removeItem(storageKey);
-        } else {
-          localStorage.setItem(storageKey, snapshot.rawLocalStorageSettings);
+      restoreLocalKey(storageKey, snapshot.rawLocalStorageSettings);
+      restoreLocalKey(DESKTOP_ICON_POSITIONS_KEY, snapshot.rawDesktopIcons);
+      restoreLocalKey(CALC_HISTORY_STORAGE_KEY, snapshot.rawCalcHistory);
+      restoreLocalKey(APP_USAGE_STORAGE_KEY, snapshot.rawAppUsage);
+      applySettings(snapshot.settingsSnapshot);
+      if (!deps.storageKey && snapshot.rawDesktopIcons) {
+        try {
+          const parsed = JSON.parse(snapshot.rawDesktopIcons) as {
+            state?: { iconPositions?: Record<string, { x: number; y: number }> };
+          };
+          if (parsed?.state?.iconPositions) {
+            useDesktopStore.setState({ iconPositions: parsed.state.iconPositions });
+          }
+        } catch {
+          // Non-fatal
         }
       }
-      applySettings(snapshot.settingsSnapshot);
     } catch (rollbackErr) {
       throw new NexusError({
         code: 'BACKUP_ROLLBACK_FAILED',
@@ -372,8 +517,41 @@ export function createBackupService(deps: BackupServiceDeps = {}) {
     }
   }
 
+  function readLocalStateForBackup(): BackupLocalState | undefined {
+    if (typeof localStorage === 'undefined') return undefined;
+    const state: BackupLocalState = {};
+    try {
+      const iconsRaw = localStorage.getItem(DESKTOP_ICON_POSITIONS_KEY);
+      if (iconsRaw) {
+        const parsed = JSON.parse(iconsRaw) as { state?: { iconPositions?: Record<string, { x: number; y: number }> } };
+        if (parsed?.state?.iconPositions) state.desktopIconPositions = parsed.state.iconPositions;
+      }
+    } catch {
+      // Non-fatal
+    }
+    try {
+      const calcRaw = localStorage.getItem(CALC_HISTORY_STORAGE_KEY);
+      if (calcRaw) {
+        const parsed = JSON.parse(calcRaw) as unknown;
+        if (Array.isArray(parsed)) state.calcHistory = parsed;
+      }
+    } catch {
+      // Non-fatal
+    }
+    try {
+      const usageRaw = localStorage.getItem(APP_USAGE_STORAGE_KEY);
+      if (usageRaw) {
+        const parsed = JSON.parse(usageRaw) as unknown;
+        if (isPlainObject(parsed)) state.appUsage = parsed as Record<string, number>;
+      }
+    } catch {
+      // Non-fatal
+    }
+    return Object.keys(state).length > 0 ? state : undefined;
+  }
+
   return {
-    async exportBackup(): Promise<NexusBackupPayloadV1> {
+    async exportBackup(): Promise<NexusBackupPayloadV2> {
       try {
         await ensureDbOpen(db);
         const [vfsNodes, rawBlobs, calendarEvents, mediaPlaylists, notifications, tasks] =
@@ -426,6 +604,7 @@ export function createBackupService(deps: BackupServiceDeps = {}) {
             tasks,
           },
           settings: getSettings(),
+          localState: readLocalStateForBackup(),
         };
       } catch (err) {
         throw normalizeNexusError(err, 'Backup eksport qilishda xatolik yuz berdi.');
@@ -448,6 +627,10 @@ export function createBackupService(deps: BackupServiceDeps = {}) {
       }
 
       const { payload } = validation;
+      const estimatedBytes =
+        typeof rawInput === 'string'
+          ? new TextEncoder().encode(rawInput).byteLength
+          : new TextEncoder().encode(JSON.stringify(payload)).byteLength;
       return {
         payload,
         summary: {
@@ -456,8 +639,10 @@ export function createBackupService(deps: BackupServiceDeps = {}) {
           nodeCount: payload.db.vfsNodes.length,
           blobCount: payload.db.vfsBlobs.length,
           calendarEventCount: payload.db.calendarEvents.length,
+          taskCount: payload.db.tasks.length,
           playlistCount: payload.db.mediaPlaylists.length,
           notificationCount: payload.db.notifications.length,
+          estimatedBytes,
           requiresConfirmation: true,
         },
       };
@@ -468,7 +653,7 @@ export function createBackupService(deps: BackupServiceDeps = {}) {
      * and full rollback protection across both IndexedDB and localStorage.
      */
     async importBackup(
-      rawOrPayload: string | NexusBackupPayloadV1,
+      rawOrPayload: string | NexusBackupPayloadV1 | NexusBackupPayloadV2,
       options: {
         confirmed: boolean;
         /** Test hook to simulate a failure when writing settings after IndexedDB commit */
@@ -531,6 +716,27 @@ export function createBackupService(deps: BackupServiceDeps = {}) {
             storageKey,
             JSON.stringify({ state: payload.settings, version: 0 })
           );
+          if (payload.localState?.desktopIconPositions) {
+            localStorage.setItem(
+              DESKTOP_ICON_POSITIONS_KEY,
+              JSON.stringify({ state: { iconPositions: payload.localState.desktopIconPositions }, version: 0 })
+            );
+            if (!deps.storageKey) {
+              useDesktopStore.setState({ iconPositions: payload.localState.desktopIconPositions });
+            }
+          }
+          if (payload.localState?.calcHistory) {
+            localStorage.setItem(
+              CALC_HISTORY_STORAGE_KEY,
+              JSON.stringify(payload.localState.calcHistory)
+            );
+          }
+          if (payload.localState?.appUsage) {
+            localStorage.setItem(
+              APP_USAGE_STORAGE_KEY,
+              JSON.stringify(payload.localState.appUsage)
+            );
+          }
         }
         applySettings(payload.settings);
       } catch (settingsErr) {
@@ -572,8 +778,14 @@ export function createBackupService(deps: BackupServiceDeps = {}) {
 
         if (typeof localStorage !== 'undefined') {
           localStorage.removeItem(storageKey);
+          localStorage.removeItem(DESKTOP_ICON_POSITIONS_KEY);
+          localStorage.removeItem(CALC_HISTORY_STORAGE_KEY);
+          localStorage.removeItem(APP_USAGE_STORAGE_KEY);
         }
         resetSettings();
+        if (!deps.storageKey) {
+          useDesktopStore.setState({ iconPositions: {}, selectedNodeIds: [] });
+        }
         await seedDatabase(db);
       } catch (err) {
         throw normalizeNexusError(err, 'Tizimni boshlang‘ich holatga qaytarishda xatolik yuz berdi.');

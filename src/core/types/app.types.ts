@@ -46,4 +46,10 @@ export interface AppLaunchParams {
   folderId?: string;
   query?: string;
   section?: string;
+  eventId?: string;
+  taskId?: string;
+  notificationId?: string;
+  action?: 'new-note' | 'new-task' | 'new-event';
+  dateMs?: number;
+  nonce?: number;
 }

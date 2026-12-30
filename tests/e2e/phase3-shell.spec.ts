@@ -132,9 +132,11 @@ test.describe('Phase 3: Responsive Window Manager & Desktop Shell', () => {
     await page.mouse.up();
     await expect(notesWin).toHaveAttribute('data-snap', 'left');
 
-    // 6. Keyboard shortcuts: Ctrl+Space, Ctrl+M, Ctrl+W, Escape
+    // 6. Keyboard shortcuts: Ctrl+Space (Global Search), Ctrl+M, Ctrl+W, Escape
     await page.keyboard.press('Control+Space');
-    await expect(page.getByText('Global Search yorlig‘i (Ctrl+Space)')).toBeVisible();
+    await expect(page.getByTestId('global-search-overlay')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('global-search-overlay')).toHaveCount(0);
 
     await page.keyboard.press('Control+m');
     await expect(notesWin).toHaveAttribute('data-minimized', 'true');

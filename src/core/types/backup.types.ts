@@ -7,7 +7,7 @@ import type {
 } from './system.types';
 
 export const NEXUS_BACKUP_APP_ID = 'nexus-os';
-export const NEXUS_BACKUP_SCHEMA_VERSION = 1;
+export const NEXUS_BACKUP_SCHEMA_VERSION = 2;
 
 export interface SerializedBlobRecord {
   nodeId: string;
@@ -23,9 +23,15 @@ export interface MediaPlaylistRecord {
   createdAt: number;
 }
 
+export interface BackupLocalState {
+  desktopIconPositions?: Record<string, { x: number; y: number }>;
+  calcHistory?: Array<{ id: string; expression: string; result: string }>;
+  appUsage?: Record<string, number>;
+}
+
 export interface NexusBackupPayloadV1 {
   app: typeof NEXUS_BACKUP_APP_ID;
-  schemaVersion: typeof NEXUS_BACKUP_SCHEMA_VERSION;
+  schemaVersion: 1;
   exportedAt: number;
   db: {
     vfsNodes: VfsNode[];
@@ -38,10 +44,28 @@ export interface NexusBackupPayloadV1 {
   settings: SettingsSnapshot;
 }
 
+export interface NexusBackupPayloadV2 {
+  app: typeof NEXUS_BACKUP_APP_ID;
+  schemaVersion: typeof NEXUS_BACKUP_SCHEMA_VERSION;
+  exportedAt: number;
+  db: {
+    vfsNodes: VfsNode[];
+    vfsBlobs: SerializedBlobRecord[];
+    calendarEvents: CalendarEventRecord[];
+    mediaPlaylists: MediaPlaylistRecord[];
+    notifications: NotificationRecord[];
+    tasks: TaskRecord[];
+  };
+  settings: SettingsSnapshot;
+  localState?: BackupLocalState;
+}
+
+export type NexusBackupPayload = NexusBackupPayloadV2;
+
 export interface BackupValidationResult {
   valid: boolean;
   errors: string[];
-  payload?: NexusBackupPayloadV1;
+  payload?: NexusBackupPayloadV2;
 }
 
 /**
@@ -49,6 +73,6 @@ export interface BackupValidationResult {
  * can be restored if either storage layer fails mid-import.
  */
 export interface BackupRollbackSnapshot {
-  dbPayload: NexusBackupPayloadV1['db'];
+  dbPayload: NexusBackupPayloadV2['db'];
   rawLocalStorageSettings: string | null;
 }

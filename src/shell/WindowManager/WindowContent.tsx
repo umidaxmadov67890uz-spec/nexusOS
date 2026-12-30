@@ -79,13 +79,13 @@ export function WindowContent({ win }: WindowContentProps) {
       case 'calculator':
         return <CalculatorApp />;
       case 'calendar':
-        return <CalendarApp />;
+        return <CalendarApp win={win} />;
       case 'task-manager':
-        return <TaskManagerApp />;
+        return <TaskManagerApp win={win} />;
       case 'app-launcher':
         return <AppLauncherApp win={win} />;
       case 'notification-center':
-        return <NotificationCenterApp />;
+        return <NotificationCenterApp win={win} />;
       case 'media-player':
         return <MediaPlayerApp win={win} />;
       default:

@@ -49,6 +49,7 @@ export function NotesApp({ win }: NotesAppProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const dirtyRef = useRef<{ nodeId: string; text: string } | null>(null);
   const saveTimerRef = useRef<number | null>(null);
+  const handledActionNonceRef = useRef<number | undefined>(undefined);
 
   const openConfirmDialog = useDesktopStore((s) => s.openConfirmDialog);
   const openWindow = useWindowStore((s) => s.openWindow);
@@ -181,7 +182,7 @@ export function NotesApp({ win }: NotesAppProps) {
     }, 400);
   };
 
-  const handleCreateNote = async (): Promise<void> => {
+  const handleCreateNote = useCallback(async (): Promise<void> => {
     await flushPendingSave();
     try {
       const created = await notesService.createNote({
@@ -197,7 +198,17 @@ export function NotesApp({ win }: NotesAppProps) {
       const norm = normalizeNexusError(err);
       pushNotification({ title: 'Yaratish xatoligi', body: norm.userMessage, level: 'error' });
     }
-  };
+  }, [flushPendingSave, pushNotification]);
+
+  useEffect(() => {
+    if (
+      win.launchParams?.action === 'new-note' &&
+      win.launchParams.nonce !== handledActionNonceRef.current
+    ) {
+      handledActionNonceRef.current = win.launchParams.nonce;
+      void handleCreateNote();
+    }
+  }, [win.launchParams?.action, win.launchParams?.nonce, handleCreateNote]);
 
   const handleTogglePin = async (): Promise<void> => {
     if (!selectedNote) return;
@@ -275,9 +286,37 @@ export function NotesApp({ win }: NotesAppProps) {
   const showListPane = !isMobile || !mobileShowEditor;
   const showEditorPane = !isMobile || mobileShowEditor;
 
+  const handleNotesKeyDown = (e: React.KeyboardEvent<HTMLDivElement>): void => {
+    const mod = e.ctrlKey || e.metaKey;
+    const key = e.key.toLowerCase();
+
+    if (mod && key === 's') {
+      e.preventDefault();
+      void flushPendingSave();
+      return;
+    }
+
+    if (e.altKey && !mod && key === 'n') {
+      e.preventDefault();
+      void handleCreateNote();
+      return;
+    }
+
+    if (e.target === textareaRef.current && mod && !e.shiftKey) {
+      if (key === 'b') {
+        e.preventDefault();
+        insertMarkdown('**', '**', 'qalin');
+      } else if (key === 'i') {
+        e.preventDefault();
+        insertMarkdown('*', '*', 'kursiv');
+      }
+    }
+  };
+
   return (
     <div
       data-testid="notes-app"
+      onKeyDown={handleNotesKeyDown}
       className="flex h-full w-full overflow-hidden"
       style={{ backgroundColor: 'var(--nx-bg-elevated)', color: 'var(--nx-text-primary)' }}
     >

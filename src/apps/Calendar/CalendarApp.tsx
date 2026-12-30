@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import {
   addDays,
@@ -18,13 +18,15 @@ import {
   subMonths,
   subWeeks,
 } from 'date-fns';
-import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Plus, Search, X } from 'lucide-react';
-import type { CalendarEventRecord } from '@/core/types/system.types';
+import { Calendar as CalendarIcon, CheckSquare, ChevronLeft, ChevronRight, Plus, Search, X } from 'lucide-react';
+import type { WindowState } from '@/core/types/window.types';
+import type { CalendarEventRecord, TaskRecord } from '@/core/types/system.types';
 import { ensureDbOpen, nexusDb } from '@/core/storage/db';
 import { normalizeNexusError } from '@/core/errors/nexusError';
 import { useViewportMode } from '@/core/kernel/responsiveHook';
 import { useDesktopStore } from '@/stores/useDesktopStore';
 import { useNotificationStore } from '@/stores/useNotificationStore';
+import { useWindowStore } from '@/stores/useWindowStore';
 import { EventModal } from './EventModal';
 
 type CalendarViewMode = 'month' | 'week' | 'day';
@@ -37,14 +39,23 @@ function eventOverlapsDay(ev: CalendarEventRecord, day: Date): boolean {
   return ev.startAt <= dayEnd && ev.endAt >= dayStart;
 }
 
-export function CalendarApp() {
+interface CalendarAppProps {
+  win?: WindowState;
+}
+
+export function CalendarApp({ win }: CalendarAppProps) {
   const viewportMode = useViewportMode();
   const isMobile = viewportMode === 'mobile';
 
   const [events, setEvents] = useState<CalendarEventRecord[]>([]);
+  const [tasks, setTasks] = useState<TaskRecord[]>([]);
   const [viewMode, setViewMode] = useState<CalendarViewMode>('month');
-  const [cursorDate, setCursorDate] = useState<Date>(() => new Date());
-  const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
+  const [cursorDate, setCursorDate] = useState<Date>(() =>
+    win?.launchParams?.dateMs ? new Date(win.launchParams.dateMs) : new Date()
+  );
+  const [selectedDate, setSelectedDate] = useState<Date>(() =>
+    win?.launchParams?.dateMs ? new Date(win.launchParams.dateMs) : new Date()
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [modalState, setModalState] = useState<{
     open: boolean;
@@ -52,22 +63,31 @@ export function CalendarApp() {
     defaultDate: Date;
   }>({ open: false, event: null, defaultDate: new Date() });
 
+  const handledEventIdRef = useRef<string | undefined>(undefined);
+  const handledActionNonceRef = useRef<number | undefined>(undefined);
+  const handledDateMsRef = useRef<number | undefined>(undefined);
+
   const openConfirmDialog = useDesktopStore((s) => s.openConfirmDialog);
   const pushNotification = useNotificationStore((s) => s.pushNotification);
+  const openWindow = useWindowStore((s) => s.openWindow);
 
   useEffect(() => {
     let cancelled = false;
-    let sub: { unsubscribe: () => void } | null = null;
+    let evSub: { unsubscribe: () => void } | null = null;
+    let taskSub: { unsubscribe: () => void } | null = null;
 
     void ensureDbOpen(nexusDb)
       .then(() => {
         if (cancelled) return;
-        sub = liveQuery(() => nexusDb.calendarEvents.orderBy('startAt').toArray()).subscribe({
+        evSub = liveQuery(() => nexusDb.calendarEvents.orderBy('startAt').toArray()).subscribe({
           next: (items) => setEvents(items),
           error: (err) => {
             const norm = normalizeNexusError(err);
             pushNotification({ title: 'Calendar xatoligi', body: norm.userMessage, level: 'error' });
           },
+        });
+        taskSub = liveQuery(() => nexusDb.tasks.toArray()).subscribe({
+          next: (items) => setTasks(items),
         });
       })
       .catch(() => {
@@ -76,9 +96,42 @@ export function CalendarApp() {
 
     return () => {
       cancelled = true;
-      sub?.unsubscribe();
+      evSub?.unsubscribe();
+      taskSub?.unsubscribe();
     };
   }, [pushNotification]);
+
+  // Deep-linking from Global Search / Notifications / Task Manager / Command Palette
+  useEffect(() => {
+    const reqDateMs = win?.launchParams?.dateMs;
+    if (reqDateMs && reqDateMs !== handledDateMsRef.current) {
+      handledDateMsRef.current = reqDateMs;
+      const targetDate = new Date(reqDateMs);
+      setCursorDate(targetDate);
+      setSelectedDate(targetDate);
+    }
+    if (
+      win?.launchParams?.action === 'new-event' &&
+      win.launchParams.nonce !== handledActionNonceRef.current
+    ) {
+      handledActionNonceRef.current = win.launchParams.nonce;
+      const defaultDate = reqDateMs ? new Date(reqDateMs) : new Date();
+      setModalState({ open: true, event: null, defaultDate });
+    }
+  }, [win?.launchParams?.dateMs, win?.launchParams?.action, win?.launchParams?.nonce]);
+
+  useEffect(() => {
+    const targetEventId = win?.launchParams?.eventId;
+    if (!targetEventId || handledEventIdRef.current === targetEventId) return;
+    const found = events.find((e) => e.id === targetEventId);
+    if (found) {
+      handledEventIdRef.current = targetEventId;
+      const d = new Date(found.startAt);
+      setCursorDate(d);
+      setSelectedDate(d);
+      setModalState({ open: true, event: found, defaultDate: d });
+    }
+  }, [win?.launchParams?.eventId, events]);
 
   const filteredEvents = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -89,6 +142,20 @@ export function CalendarApp() {
         ev.description.toLowerCase().includes(q)
     );
   }, [events, searchQuery]);
+
+  const dueTasks = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return tasks.filter((t) => {
+      if (t.dueAt === null) return false;
+      if (!q) return true;
+      return t.title.toLowerCase().includes(q) || t.category.toLowerCase().includes(q);
+    });
+  }, [tasks, searchQuery]);
+
+  const todayTasks = useMemo(() => {
+    const now = new Date();
+    return dueTasks.filter((t) => t.dueAt !== null && isSameDay(new Date(t.dueAt), now));
+  }, [dueTasks]);
 
   const todayEvents = useMemo(() => {
     const now = new Date();
@@ -166,10 +233,45 @@ export function CalendarApp() {
         ? `${format(weekDays[0]!, 'd MMM')} – ${format(weekDays[6]!, 'd MMM yyyy')}`
         : format(cursorDate, 'd MMMM yyyy');
 
+  const handleCalendarKeyDown = (e: React.KeyboardEvent<HTMLDivElement>): void => {
+    if (modalState.open) return;
+    const target = e.target as HTMLElement;
+    if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') {
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+    const k = e.key.toLowerCase();
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      navigatePrev();
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      navigateNext();
+    } else if (k === 't') {
+      e.preventDefault();
+      goToday();
+    } else if (k === 'm') {
+      e.preventDefault();
+      setViewMode('month');
+    } else if (k === 'w') {
+      e.preventDefault();
+      setViewMode('week');
+    } else if (k === 'd') {
+      e.preventDefault();
+      setViewMode('day');
+    } else if (k === 'n') {
+      e.preventDefault();
+      setModalState({ open: true, event: null, defaultDate: selectedDate });
+    }
+  };
+
   return (
     <div
+      tabIndex={-1}
       data-testid="calendar-app"
-      className="relative flex h-full w-full flex-col overflow-hidden"
+      onKeyDown={handleCalendarKeyDown}
+      className="relative flex h-full w-full flex-col overflow-hidden outline-none"
       style={{ backgroundColor: 'var(--nx-bg-elevated)', color: 'var(--nx-text-primary)' }}
     >
       {/* Toolbar */}
@@ -267,6 +369,9 @@ export function CalendarApp() {
                   const isToday = isSameDay(day, new Date());
                   const isSel = isSameDay(day, selectedDate);
                   const dayEvents = filteredEvents.filter((ev) => eventOverlapsDay(ev, day));
+                  const dayTasks = dueTasks.filter(
+                    (t) => t.dueAt !== null && isSameDay(new Date(t.dueAt), day)
+                  );
 
                   return (
                     <div
@@ -290,6 +395,17 @@ export function CalendarApp() {
                         >
                           {format(day, 'd')}
                         </span>
+                        {dayTasks.length > 0 && (
+                          <span
+                            data-testid={`cal-day-task-count-${format(day, 'yyyy-MM-dd')}`}
+                            title={`${dayTasks.length} ta vazifa`}
+                            className="inline-flex items-center gap-0.5 rounded px-1 text-[9px] font-semibold"
+                            style={{ backgroundColor: 'var(--nx-accent-soft)', color: 'var(--nx-accent)' }}
+                          >
+                            <CheckSquare size={8} />
+                            {dayTasks.length}
+                          </span>
+                        )}
                       </div>
 
                       <div className="space-y-0.5 overflow-hidden">
@@ -308,9 +424,30 @@ export function CalendarApp() {
                             {ev.title}
                           </button>
                         ))}
-                        {dayEvents.length > 2 && (
+                        {dayEvents.length === 0 &&
+                          dayTasks.slice(0, 1).map((t) => (
+                            <button
+                              key={t.id}
+                              type="button"
+                              data-cal-task-title={t.title}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openWindow('task-manager', { taskId: t.id });
+                              }}
+                              className="block w-full truncate rounded border px-1 py-0.5 text-left text-[10px] font-medium cursor-pointer"
+                              style={{
+                                borderColor: 'var(--nx-border-strong)',
+                                backgroundColor: 'var(--nx-bg-elevated)',
+                                color: 'var(--nx-text-primary)',
+                                textDecoration: t.status === 'completed' ? 'line-through' : 'none',
+                              }}
+                            >
+                              ✓ {t.title}
+                            </button>
+                          ))}
+                        {dayEvents.length + dayTasks.length > 2 && (
                           <span className="block text-[9px]" style={{ color: 'var(--nx-text-muted)' }}>
-                            +{dayEvents.length - 2} ta
+                            +{dayEvents.length + dayTasks.length - 2} ta
                           </span>
                         )}
                       </div>
@@ -490,6 +627,41 @@ export function CalendarApp() {
                     <div className="truncate font-medium">{ev.title}</div>
                     <div className="text-[10px]" style={{ color: 'var(--nx-text-muted)' }}>
                       {ev.allDay ? 'Kun bo‘yi' : format(new Date(ev.startAt), 'HH:mm')}
+                    </div>
+                  </div>
+                </button>
+              ))
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <h3 className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--nx-text-muted)' }}>
+              Bugungi vazifalar ({todayTasks.length})
+            </h3>
+            {todayTasks.length === 0 ? (
+              <p className="text-[11px]" style={{ color: 'var(--nx-text-muted)' }}>
+                Bugungi muddatli vazifa yo‘q
+              </p>
+            ) : (
+              todayTasks.map((task) => (
+                <button
+                  key={task.id}
+                  type="button"
+                  data-testid={`cal-task-item-${task.id}`}
+                  data-cal-task-title={task.title}
+                  onClick={() => openWindow('task-manager', { taskId: task.id })}
+                  className="flex w-full items-center gap-2 rounded-lg border p-2 text-left text-xs cursor-pointer"
+                  style={{ borderColor: 'var(--nx-border-subtle)', backgroundColor: 'var(--nx-bg-elevated)' }}
+                >
+                  <CheckSquare size={13} className="shrink-0" style={{ color: 'var(--nx-accent)' }} />
+                  <div className="min-w-0 flex-1">
+                    <div
+                      className={`truncate font-medium ${task.status === 'completed' ? 'line-through opacity-70' : ''}`}
+                    >
+                      {task.title}
+                    </div>
+                    <div className="text-[10px]" style={{ color: 'var(--nx-text-muted)' }}>
+                      {task.category} · {task.status === 'completed' ? 'Bajarilgan' : 'Faol'}
                     </div>
                   </div>
                 </button>

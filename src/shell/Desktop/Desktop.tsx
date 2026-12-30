@@ -3,7 +3,8 @@ import { liveQuery } from 'dexie';
 import { Upload } from 'lucide-react';
 import type { VfsNode } from '@/core/types/vfs.types';
 import { VFS_ROOT_IDS, seedDatabase } from '@/core/storage/seed';
-import { vfsService, getPreviewKind } from '@/core/storage/vfsService';
+import { vfsService } from '@/core/storage/vfsService';
+import { openVfsNode } from '@/core/kernel/fileOpener';
 import { normalizeNexusError } from '@/core/errors/nexusError';
 import { useViewportMode } from '@/core/kernel/responsiveHook';
 import { useSettingsStore } from '@/stores/useSettingsStore';
@@ -130,20 +131,7 @@ export function Desktop() {
       return;
     }
 
-    const { node } = item;
-    if (node.kind === 'folder') {
-      openWindow('file-manager', { folderId: node.id });
-      return;
-    }
-
-    const preview = getPreviewKind(node);
-    if (preview === 'markdown' || preview === 'text') {
-      openWindow('notes', { nodeId: node.id });
-    } else if (preview === 'audio' || preview === 'video') {
-      openWindow('media-player', { nodeId: node.id });
-    } else {
-      openWindow('file-manager', { nodeId: node.id, folderId: VFS_ROOT_IDS.DESKTOP });
-    }
+    openVfsNode(item.node);
   };
 
   const openEmptyDesktopMenu = (x: number, y: number): void => {

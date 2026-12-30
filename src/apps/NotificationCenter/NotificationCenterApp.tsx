@@ -9,6 +9,7 @@ import {
   Info,
   Trash2,
 } from 'lucide-react';
+import type { WindowState } from '@/core/types/window.types';
 import type { NotificationLevel, NotificationRecord } from '@/core/types/system.types';
 import { ensureDbOpen, nexusDb } from '@/core/storage/db';
 import { formatDateTime } from '@/core/utils/formatters';
@@ -16,10 +17,17 @@ import { useDesktopStore } from '@/stores/useDesktopStore';
 import { useNotificationStore } from '@/stores/useNotificationStore';
 import { useWindowStore } from '@/stores/useWindowStore';
 
-export function NotificationCenterApp() {
+interface NotificationCenterAppProps {
+  win?: WindowState;
+}
+
+export function NotificationCenterApp({ win }: NotificationCenterAppProps) {
   const [notifications, setNotifications] = useState<NotificationRecord[]>([]);
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [levelFilter, setLevelFilter] = useState<'all' | NotificationLevel>('all');
+  const [highlightedId, setHighlightedId] = useState<string | null>(
+    win?.launchParams?.notificationId ?? null
+  );
 
   const markAsRead = useNotificationStore((s) => s.markAsRead);
   const markAllAsRead = useNotificationStore((s) => s.markAllAsRead);
@@ -50,6 +58,14 @@ export function NotificationCenterApp() {
       sub?.unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    if (win?.launchParams?.notificationId) {
+      setUnreadOnly(false);
+      setLevelFilter('all');
+      setHighlightedId(win.launchParams.notificationId);
+    }
+  }, [win?.launchParams?.notificationId]);
 
   const unreadCount = useMemo(
     () => notifications.filter((n) => !n.isRead).length,
@@ -212,15 +228,17 @@ export function NotificationCenterApp() {
                     ? 'var(--nx-success)'
                     : 'var(--nx-accent)';
 
+            const isHighlighted = highlightedId === item.id;
             return (
               <div
                 key={item.id}
                 data-testid={`notif-item-${item.id}`}
                 data-read={item.isRead ? 'true' : 'false'}
+                data-highlighted={isHighlighted ? 'true' : 'false'}
                 className="flex items-start gap-3 rounded-xl border p-3 transition-colors"
                 style={{
-                  borderColor: item.isRead ? 'var(--nx-border-subtle)' : 'var(--nx-accent)',
-                  backgroundColor: item.isRead ? 'var(--nx-bg-subtle)' : 'var(--nx-accent-soft)',
+                  borderColor: !item.isRead || isHighlighted ? 'var(--nx-accent)' : 'var(--nx-border-subtle)',
+                  backgroundColor: !item.isRead || isHighlighted ? 'var(--nx-accent-soft)' : 'var(--nx-bg-subtle)',
                 }}
               >
                 <Icon size={16} className="mt-0.5 shrink-0" style={{ color: iconColor }} />

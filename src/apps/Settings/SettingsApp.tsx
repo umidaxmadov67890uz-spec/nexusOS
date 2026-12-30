@@ -3,6 +3,7 @@ import {
   Accessibility,
   Dock as DockIcon,
   HardDrive,
+  Keyboard,
   Monitor,
   Palette,
   Sliders,
@@ -14,6 +15,7 @@ import { DockSection } from './DockSection';
 import { DesktopSection } from './DesktopSection';
 import { AccessibilitySection } from './AccessibilitySection';
 import { StorageBackupSection } from './StorageBackupSection';
+import { ShortcutsSection } from './ShortcutsSection';
 import { GeneralSection } from './GeneralSection';
 
 type SettingsSectionId =
@@ -22,6 +24,7 @@ type SettingsSectionId =
   | 'dock'
   | 'desktop'
   | 'accessibility'
+  | 'shortcuts'
   | 'storage';
 
 const SECTIONS: Array<{
@@ -33,6 +36,7 @@ const SECTIONS: Array<{
   { id: 'dock', label: 'Dock', Icon: DockIcon },
   { id: 'desktop', label: 'Desktop', Icon: Monitor },
   { id: 'accessibility', label: 'Animations & A11y', Icon: Accessibility },
+  { id: 'shortcuts', label: 'Keyboard Shortcuts', Icon: Keyboard },
   { id: 'storage', label: 'Storage & Backup', Icon: HardDrive },
   { id: 'general', label: 'General', Icon: Sliders },
 ];
@@ -148,6 +152,7 @@ export function SettingsApp({ win }: SettingsAppProps) {
           {activeSection === 'dock' && <DockSection />}
           {activeSection === 'desktop' && <DesktopSection />}
           {activeSection === 'accessibility' && <AccessibilitySection />}
+          {activeSection === 'shortcuts' && <ShortcutsSection />}
           {activeSection === 'storage' && <StorageBackupSection />}
           {activeSection === 'general' && <GeneralSection />}
         </div>
